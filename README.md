@@ -1,17 +1,15 @@
-# TYPO // LAB (v3)
+# TYPO // LAB (v4 — Prototypová aréna)
 
-Modulárna edukačná webová aplikácia v švajčiarskej typografickej estetike (archívny papier `#F3F1EC`, tlačiarenská čerň `#181817`, rumelková `#D13223`) pre výučbu typografie, histórie písma, proporcií a predtlačovej korektúry.
+Modulárna edukačná webová aplikácia v švajčiarskej estetike (archívny papier `#F3F1EC`, tlačiarenská čerň `#181817`, rumelková `#D13223`).
 
-## Herné moduly
-1. **01 CHRONO // AXIS** (`js/modules/chrono.js`) — Vizuálna chronológia vývoja písma s taktilnými kartami, podporou Drag & Drop, klikania na sloty, klávesnice a režimom *Naslepo*.
-2. **02 SPEC // MATRIX** (`js/modules/matrix.js`) — Proporcie písma (`Condensed / Normal / Extended`, `Monolinear / Medium / Dynamic`, `Low / Standard / High x-height`) vykreslené v **reálnych optických fontoch** so živým meraním `CAP`, `X-HEIGHT %`, `BASELINE` a `DESC` cez Canvas API.
-3. **03 IMPRIMATUR // PRESS** (`js/modules/press.js`) — Akčná predtlačová korektúra proti zostupujúcemu tlačovému valcu (5 reálnych tlačových artefaktov: vizitka, plagát, knižná strana, navigačná tabuľa, tiráž).
-4. **04 TYPE // DECK** (`js/modules/deck.js`) — Taktická kartová hra inšpirovaná *Balatro / Slay the Spire* (5 eskalujúcich klientov až po Final Bossa, funkčné synergie, antivzory a ateliérové vylepšenia medzi kolami).
-5. **05 PILCROW // GRID** (`js/modules/pilcrow.js`) — Priestorový logický hlavolam na sadzobnej mriežke (6 matematicky overených levelov: kerningové mosty, rieky v bloku, rez Condensed, pevné medzery).
+## Moduly 01–04 (Klasika & Stratégia)
+- **01 CHRONO // AXIS** — Vizuálna chronológia písma s Drag & Drop kartami.
+- **02 SPEC // MATRIX** — Proporcie reálnych fontov so živým Canvas meraním metrík.
+- **03 IMPRIMATUR // PRESS** — Akčná korektúra proti zostupujúcemu tlačovému valcu.
+- **04 TYPE // DECK** — Taktická kartová hra (synergie a uzávierky).
 
-## Spustenie
-Aplikácia používa natívne ES6 moduly (`type="module"`), preto vyžaduje HTTP server (GitHub Pages alebo lokálne):
-
-```bash
-python3 -m http.server 8080
-```
+## Moduly 05–08 (Nové 60 FPS fyzikálne prototypy)
+- **05 GLYPH // ROLL** (`js/modules/glyphRoll.js`) — Obrovské svetlé písmeno na tmavom pozadí, tmavá gulička s gravitáciou a otáčanie písmena okolo osi guličky (Distance Field kolízie nad reálnymi fontami + Bold Boost + režim Hmla/Zoom).
+- **06 AXIS // JUMP** (`js/modules/axisJump.js`) — Plošinovka s 4 osami variabilného písma (`x-height`, `Width`, `Weight`, `Italic`) prepínanými naživo klávesmi `1–4`.
+- **07 SERIF // SHIFT** (`js/modules/serifShift.js`) — Prepínanie celého levelu medzi `Groteskom` (Wall-Jump + odolnosť voči halácii), `Antikvou` (pätkové rímsy + dolné doťahy) a `Didotom` (vlasové ťahy v svetle miznú).
+- **08 COUNTER // FLIP** (`js/modules/counterFlip.js`) — Figúra ↔ pozadie plošinovka s prevracaním do vnútra písma (`F`/`Shift`) a prepínaním apertúry (`E`).

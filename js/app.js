@@ -3,12 +3,11 @@ import * as chronoModule from './modules/chrono.js';
 import * as matrixModule from './modules/matrix.js';
 import * as pressModule from './modules/press.js';
 import * as deckModule from './modules/deck.js';
-import * as pilcrowModule from './modules/pilcrow.js';
+import * as glyphRollModule from './modules/glyphRoll.js';
+import * as axisJumpModule from './modules/axisJump.js';
+import * as serifShiftModule from './modules/serifShift.js';
+import * as counterFlipModule from './modules/counterFlip.js';
 
-/**
- * Register herných modulov TYPO // LAB.
- * Každý modul exportuje mount(container, context) a unmount().
- */
 const MODULES = [
   {
     id: 'chrono',
@@ -38,17 +37,41 @@ const MODULES = [
     id: 'deck',
     index: '04',
     title: 'TYPE // DECK',
-    hint: 'OVLÁDANIE: VYBER 2–3 KARTY Z RUKY A ZAHRAJ FUNKČNÚ ZOSTAVU PROTI ZADANIU KLIENTA',
+    hint: 'OVLÁDANIE: VYBER 2–3 KARTY Z RUKY A ZAHRAJ FUNKČNÚ ZOSTAVU',
     enabled: true,
     module: deckModule
   },
   {
-    id: 'pilcrow',
+    id: 'glyphRoll',
     index: '05',
-    title: 'PILCROW // GRID',
-    hint: 'OVLÁDANIE: ŠÍPKY / WASD PRE POHYB ¶ · Z = SPÄŤ · R = REŠTART LEVELU',
+    title: 'GLYPH // ROLL',
+    hint: 'OVLÁDANIE: ← → OTÁČA OBROVSKÉ PÍSMENO OKOLO GULIČKY · SPACE = BOLD BOOST · R = REŠTART',
     enabled: true,
-    module: pilcrowModule
+    module: glyphRollModule
+  },
+  {
+    id: 'axisJump',
+    index: '06',
+    title: 'AXIS // JUMP',
+    hint: 'OVLÁDANIE: ← → + MEDZERNÍK SKOK · KLÁVESY 1–4 PREPÍNAJÚ OSI PÍSMA NAŽIVO',
+    enabled: true,
+    module: axisJumpModule
+  },
+  {
+    id: 'serifShift',
+    index: '07',
+    title: 'SERIF // SHIFT',
+    hint: 'OVLÁDANIE: ← → + MEDZERNÍK · KLÁVESY 1 (GROTESK) / 2 (ANTIKVA) / 3 (DIDOT)',
+    enabled: true,
+    module: serifShiftModule
+  },
+  {
+    id: 'counterFlip',
+    index: '08',
+    title: 'COUNTER // FLIP',
+    hint: 'OVLÁDANIE: ← → + MEDZERNÍK · F / SHIFT = PREVRÁTENIE FIGÚRY · E = APERTÚRA',
+    enabled: true,
+    module: counterFlipModule
   }
 ];
 
@@ -111,4 +134,5 @@ function switchModule(moduleId) {
 }
 
 updateHeaderStats();
-switchModule('chrono');
+// Štartujeme na 05 GLYPH // ROLL pre rýchle otestovanie nových fyzikálnych prototypov
+switchModule('glyphRoll');

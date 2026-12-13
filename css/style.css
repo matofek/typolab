@@ -1728,3 +1728,48 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==========================================================================
+   MODULES 05–08: 60 FPS CANVAS GAME PROTOTYPES
+   ========================================================================== */
+
+.game-canvas-card {
+  border-radius: var(--card-radius);
+  border: 1px solid rgba(24, 24, 23, 0.24);
+  background-color: var(--paper-elevated);
+  box-shadow: var(--card-shadow);
+  padding: 12px;
+  overflow: hidden;
+}
+
+.game-canvas-card.is-dark-stage {
+  background-color: #181817;
+  border-color: #181817;
+}
+
+.game-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+}
+
+.axis-controls-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.axis-controls-bar .btn {
+  padding: 11px 10px;
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 820px) {
+  .axis-controls-bar {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
