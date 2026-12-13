@@ -1,7 +1,7 @@
 /**
  * MODUL 01: CHRONO // AXIS
  * Vizuálna chronológia vývoja písma a typografickej technológie.
- * Každý záznam má overený míľnikový letopočet a technickú príčinu vzniku.
+ * Podporuje Drag & Drop, kliknutie na slot aj ovládanie klávesnicou.
  */
 
 const CHRONO_DATASET = [
@@ -217,10 +217,7 @@ function placeAtSlot(slotIndex) {
 
   state.totalAttempts += 1;
 
-  // Vyčistíme príznak poslednej karty pri starších kartách
   const cleanedPlaced = state.placed.map((c) => ({ ...c, isRecent: false }));
-
-  // Vložíme kartu vždy na jej skutočné chronologické miesto, aby os ostala pravdivá
   const inserted = {
     ...card,
     status: isCorrect ? 'correct' : 'wrong',
@@ -253,9 +250,9 @@ function placeAtSlot(slotIndex) {
 }
 
 function formatRange(left, right) {
-  if (!left && right) return `pred rokom ${right.year}`;
-  if (left && !right) return `po roku ${left.year}`;
-  if (left && right) return `medzi ${left.year} a ${right.year}`;
+  if (!left && right) return `pred ${right.year}`;
+  if (left && !right) return `po ${left.year}`;
+  if (left && right) return `${left.year} — ${right.year}`;
   return '';
 }
 
@@ -372,11 +369,12 @@ function renderWorkbench() {
 
   const card = state.phase === 'feedback' ? state.lastFeedback.card : state.currentCard;
   const remaining = state.deck.length + (state.phase === 'playing' ? 1 : 0);
+  const canDrag = state.phase === 'playing';
 
   const identityHtml = state.blindMode && state.phase === 'playing'
     ? `
-      <div class="card-name">ANONYMNÁ UKÁŽKA</div>
-      <div class="card-author">REŽIM NASLEPO (+50 % BODOV)</div>
+      <div class="card-name">Anonymná ukážka</div>
+      <div class="card-author">Režim naslepo (+50 % bodov)</div>
     `
     : `
       <div class="card-name">${card.name}</div>
@@ -388,14 +386,14 @@ function renderWorkbench() {
     feedbackHtml = `
       <div class="feedback-panel">
         <div>
-          <div class="feedback-status">ZADANIE</div>
-          <h3 class="feedback-headline">Kam na časovej osi patrí toto písmo?</h3>
+          <div class="feedback-status">ZADANIE · KARTA ${CARDS_PER_ROUND - remaining + 1} Z ${CARDS_PER_ROUND}</div>
+          <h3 class="feedback-headline">Potiahni kartu na správne miesto časovej osi</h3>
           <p class="feedback-note">
-            Analyzuj kontrast ťahov, tvar pätiek, os tieňovania a proporcie. Klikni na vybraný slot <strong>[+]</strong> na osi nižšie alebo použi šípky <strong>← →</strong> a <strong>Enter</strong>.
+            Chyť kartu vľavo a pretiahni ju do medzery medzi už vyložené karty na osi nižšie, alebo jednoducho klikni na zvolený slot <strong>[+]</strong>.
           </p>
         </div>
         <div class="feedback-meta">
-          ZOSTÁVA KARIET V KOLE: ${remaining} / ${CARDS_PER_ROUND}
+          V BALÍČKU ZOSTÁVA: ${state.deck.length} ${state.deck.length === 1 ? 'KARTA' : 'KARIET'}
         </div>
       </div>
     `;
@@ -424,19 +422,27 @@ function renderWorkbench() {
 
   return `
     <section class="chrono-workbench">
-      <article class="active-card">
-        <div class="card-kicker">
-          <span>AKTÍVNY VZORNÍK</span>
-          <span class="badge-unknown">${state.phase === 'feedback' ? card.year : 'ROK: ????'}</span>
-        </div>
-        <div class="specimen-box">
-          <div class="specimen-glyphs ${card.specimenClass}">${card.glyphs}</div>
-          <div class="specimen-sample ${card.specimenClass}">${card.sample}</div>
-        </div>
-        <div class="card-identity">
-          ${identityHtml}
-        </div>
-      </article>
+      <div class="deck-area">
+        ${remaining > 2 ? '<div class="deck-ghost deck-ghost-2"></div>' : ''}
+        ${remaining > 1 ? '<div class="deck-ghost deck-ghost-1"></div>' : ''}
+        <article
+          class="active-card ${canDrag ? 'is-draggable' : ''}"
+          id="active-card"
+          draggable="${canDrag}"
+        >
+          <div class="card-kicker">
+            <span class="card-grip">${canDrag ? '⋮⋮ POTIAHNI' : 'VZORNÍK'}</span>
+            <span class="badge-unknown">${state.phase === 'feedback' ? card.year : 'ROK: ????'}</span>
+          </div>
+          <div class="specimen-box">
+            <div class="specimen-glyphs ${card.specimenClass}">${card.glyphs}</div>
+            <div class="specimen-sample ${card.specimenClass}">${card.sample}</div>
+          </div>
+          <div class="card-identity">
+            ${identityHtml}
+          </div>
+        </article>
+      </div>
       ${feedbackHtml}
     </section>
   `;
@@ -448,16 +454,20 @@ function buildTimelineMarkup() {
 
   for (let i = 0; i <= state.placed.length; i += 1) {
     if (canPlace) {
+      const left = i > 0 ? state.placed[i - 1] : null;
+      const right = i < state.placed.length ? state.placed[i] : null;
+      const rangeLabel = formatRange(left, right);
       const isSelected = i === state.selectedSlot;
+
       itemsHtml += `
         <button
           type="button"
           class="timeline-slot ${isSelected ? 'is-selected' : ''}"
           data-slot="${i}"
-          aria-label="Vložiť na pozíciu ${i + 1}"
+          aria-label="Vložiť ${rangeLabel}"
         >
           <span class="slot-plus">+</span>
-          <span class="slot-hint">VLOŽIŤ</span>
+          <span class="slot-range">${rangeLabel}</span>
         </button>
       `;
     }
@@ -508,10 +518,47 @@ function renderTimelineOnly() {
   }
 }
 
+function bindDragAndDrop() {
+  const cardEl = rootEl?.querySelector('#active-card');
+  if (!cardEl || state.phase !== 'playing') return;
+
+  cardEl.addEventListener('dragstart', (e) => {
+    cardEl.classList.add('is-dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', state.currentCard?.id || 'card');
+    }
+  });
+
+  cardEl.addEventListener('dragend', () => {
+    cardEl.classList.remove('is-dragging');
+    rootEl?.querySelectorAll('.timeline-slot.is-drag-over').forEach((el) => {
+      el.classList.remove('is-drag-over');
+    });
+  });
+}
+
 function bindSlotListeners() {
   rootEl?.querySelectorAll('.timeline-slot').forEach((btn) => {
+    const idx = Number(btn.dataset.slot);
+
     btn.addEventListener('click', () => {
-      const idx = Number(btn.dataset.slot);
+      placeAtSlot(idx);
+    });
+
+    btn.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      btn.classList.add('is-drag-over');
+    });
+
+    btn.addEventListener('dragleave', () => {
+      btn.classList.remove('is-drag-over');
+    });
+
+    btn.addEventListener('drop', (e) => {
+      e.preventDefault();
+      btn.classList.remove('is-drag-over');
       placeAtSlot(idx);
     });
   });
@@ -521,13 +568,13 @@ function render() {
   if (!rootEl) return;
 
   rootEl.innerHTML = `
-    <div class="chrono-header">
-      <div class="chrono-title-group">
+    <div class="module-header">
+      <div class="module-title-group">
         <h2>01 / CHRONO // AXIS</h2>
         <p>Vkladaj historické míľniky písma na správne miesto časovej osi podľa ich konštrukcie.</p>
       </div>
 
-      <div class="chrono-controls">
+      <div class="module-controls">
         <div class="hud-strip">
           <div class="hud-item">SKÓRE<strong>${state.score}</strong></div>
           <div class="hud-item">SÉRIA<strong>${state.streak}</strong></div>
@@ -553,8 +600,10 @@ function render() {
         <span>ČASOVÁ OS (${state.placed.length} NA OSI)</span>
         <span>NOVŠIE (21. STOROČIE) →</span>
       </div>
-      <div class="timeline-track" id="chrono-track">
-        ${buildTimelineMarkup()}
+      <div class="timeline-track-wrapper">
+        <div class="timeline-track" id="chrono-track">
+          ${buildTimelineMarkup()}
+        </div>
       </div>
     </section>
   `;
@@ -564,6 +613,7 @@ function render() {
   rootEl.querySelector('#btn-next')?.addEventListener('click', nextStep);
   rootEl.querySelector('#btn-restart')?.addEventListener('click', startNewRound);
 
+  bindDragAndDrop();
   bindSlotListeners();
 }
 

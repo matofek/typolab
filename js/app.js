@@ -1,5 +1,6 @@
 import { store } from './store.js';
 import * as chronoModule from './modules/chrono.js';
+import * as matrixModule from './modules/matrix.js';
 
 /**
  * Register herných modulov.
@@ -10,6 +11,7 @@ const MODULES = [
     id: 'chrono',
     index: '01',
     title: 'CHRONO // AXIS',
+    hint: 'OVLÁDANIE: DRAG & DROP, KLIK NA SLOT ALEBO ŠÍPKY ← → + ENTER',
     enabled: true,
     module: chronoModule
   },
@@ -17,8 +19,9 @@ const MODULES = [
     id: 'matrix',
     index: '02',
     title: 'SPEC // MATRIX',
-    enabled: false,
-    module: null
+    hint: 'OVLÁDANIE: ZVOĽ 3 PARAMETRE PÍSMA + ENTER PRE POTVRDENIE',
+    enabled: true,
+    module: matrixModule
   }
 ];
 
@@ -27,6 +30,7 @@ const navEl = document.getElementById('module-nav');
 const bestEl = document.getElementById('global-best');
 const streakEl = document.getElementById('global-streak');
 const statusEl = document.getElementById('status-module');
+const hintEl = document.getElementById('status-hint');
 
 let activeEntry = null;
 
@@ -69,6 +73,9 @@ function switchModule(moduleId) {
   renderNav();
 
   statusEl.textContent = `MODUL: ${nextEntry.index} ${nextEntry.title}`;
+  if (hintEl && nextEntry.hint) {
+    hintEl.textContent = nextEntry.hint;
+  }
 
   nextEntry.module.mount(stageEl, {
     store,
