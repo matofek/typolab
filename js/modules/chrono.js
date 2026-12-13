@@ -158,7 +158,7 @@ let context = null;
 let keyHandler = null;
 
 let state = {
-  phase: 'playing', // 'playing' | 'feedback' | 'finished'
+  phase: 'playing',
   blindMode: false,
   placed: [],
   deck: [],

@@ -1,9 +1,9 @@
 /**
  * MODUL 02: SPEC // MATRIX
- * Proporcie písma (Width, Contrast / Ductus, x-height) a funkčné rozhodovanie.
- * Obsahuje 2 typy úloh:
- *   1) Vizuálna kalibrácia — diagnostika neznámeho parametrického vzorníka (H d o p)
- *   2) Funkčný brief — voľba parametrov pre reálne produkčné obmedzenie so živým SVG náhľadom
+ * Proporcie reálnych, opticky navrhnutých písiem (Width, Contrast, x-height)
+ * s presným meraním metrík cez Canvas TextMetrics (CAP, X-HEIGHT %, BASELINE, DESC).
+ *
+ * Vlastné licencované CS fonty (.woff2) stačí vymeniť v tabuľke REAL_FONT_SPECIMENS nižšie.
  */
 
 const AXES = [
@@ -39,83 +39,205 @@ const AXES = [
   }
 ];
 
+/**
+ * Knižnica reálnych písiem (žiadne umelé CSS scaleX deformácie).
+ */
+const REAL_FONT_SPECIMENS = [
+  {
+    id: 'barlow-cond',
+    name: 'Barlow Condensed',
+    family: '"Barlow Condensed", sans-serif',
+    weight: 500,
+    sizePx: 86,
+    width: 'condensed',
+    contrast: 'monolinear',
+    xHeight: 'high',
+    note: 'Skutočný úzky neogrotesk s rovnomerným ťahom a vysokou strednou výškou – ideálny pre tabuľky a titulky v úzkych stĺpcoch.'
+  },
+  {
+    id: 'inter',
+    name: 'Inter',
+    family: '"Inter", sans-serif',
+    weight: 500,
+    sizePx: 72,
+    width: 'normal',
+    contrast: 'monolinear',
+    xHeight: 'high',
+    note: 'Moderný obrazovkový neogrotesk: normálna šírka, vyrovnaný ťah a veľmi vysoká x-height pre čitateľnosť v malých stupňoch.'
+  },
+  {
+    id: 'michroma',
+    name: 'Michroma',
+    family: '"Michroma", sans-serif',
+    weight: 400,
+    sizePx: 54,
+    width: 'extended',
+    contrast: 'monolinear',
+    xHeight: 'high',
+    note: 'Široké, horizontálne natiahnuté technické písmo s takmer jednotnou hrúbkou ťahu a vysokou strednou výškou.'
+  },
+  {
+    id: 'josefin',
+    name: 'Josefin Sans',
+    family: '"Josefin Sans", sans-serif',
+    weight: 500,
+    sizePx: 78,
+    width: 'normal',
+    contrast: 'monolinear',
+    xHeight: 'low',
+    note: 'Geometrický bezpätkový rez inšpirovaný 20. rokmi: rovnomerný ťah, no výrazne nízka x-height s dlhými doťahmi.'
+  },
+  {
+    id: 'eb-garamond',
+    name: 'EB Garamond',
+    family: '"EB Garamond", serif',
+    weight: 500,
+    sizePx: 82,
+    width: 'normal',
+    contrast: 'medium',
+    xHeight: 'low',
+    note: 'Klasická renesančná antikva: jemný až stredný kaligrafický kontrast a nízka x-height pre pokojné dlhé čítanie.'
+  },
+  {
+    id: 'libre-baskerville',
+    name: 'Libre Baskerville',
+    family: '"Libre Baskerville", serif',
+    weight: 400,
+    sizePx: 68,
+    width: 'normal',
+    contrast: 'medium',
+    xHeight: 'standard',
+    note: 'Prechodová antikva prispôsobená pre dnešné obrazovky: normálna až mierne širšia kresba, stredný kontrast a vyvážená stredná výška.'
+  },
+  {
+    id: 'bodoni-moda',
+    name: 'Bodoni Moda',
+    family: '"Bodoni Moda", serif',
+    weight: 500,
+    sizePx: 78,
+    width: 'normal',
+    contrast: 'dynamic',
+    xHeight: 'low',
+    note: 'Klasicistická Didone antikva: extrémny dynamický kontrast medzi hrubým driekom a vlasovým ťahom, nízka x-height.'
+  },
+  {
+    id: 'cormorant',
+    name: 'Cormorant Garamond',
+    family: '"Cormorant Garamond", serif',
+    weight: 600,
+    sizePx: 84,
+    width: 'condensed',
+    contrast: 'dynamic',
+    xHeight: 'low',
+    note: 'Štíhly display rez so zúženými proporciami, ostrým dynamickým kontrastom a výrazne nízkou strednou výškou.'
+  },
+  {
+    id: 'playfair',
+    name: 'Playfair Display',
+    family: '"Playfair Display", serif',
+    weight: 500,
+    sizePx: 72,
+    width: 'normal',
+    contrast: 'dynamic',
+    xHeight: 'high',
+    note: 'Titulková prechodovo-klasicistická antikva s vysokým kontrastom ťahov, ale súčasne veľkou x-height pre kompaktné riadkovanie.'
+  },
+  {
+    id: 'syne',
+    name: 'Syne',
+    family: '"Syne", sans-serif',
+    weight: 500,
+    sizePx: 64,
+    width: 'extended',
+    contrast: 'medium',
+    xHeight: 'standard',
+    note: 'Výrazne široký súčasný display grotesk so zámerne modulovaným kontrastom ťahov a strednou výškou.'
+  }
+];
+
 const CALIBRATION_TASKS = [
   {
-    id: 'cal-1',
+    id: 'cal-barlow',
     type: 'calibrate',
-    title: 'Vizuálna diagnostika vzorníka',
-    description: 'Pozorne odčítaj pomer šírky znakov, rozdiel medzi zvislým a vodorovným ťahom a výšku minuskul voči verzálke H.',
+    specimenId: 'barlow-cond',
+    title: 'Vizuálna diagnostika reálneho písma',
+    description: 'Odčítaj skutočnú proporciu šírky, rozdiel medzi zvislým a vodorovným ťahom a výšku minuskul voči verzálke H.',
     target: { width: 'condensed', contrast: 'monolinear', xHeight: 'high' },
     accepted: { width: ['condensed'], contrast: ['monolinear'], xHeight: ['high'] },
     reasons: [
-      'Šírka Condensed: úzke vnútorné tvary (counters) šetria riadkový priestor.',
-      'Kontrast Monolinear: priečka na H a vrcholy na o majú takmer zhodnú hrúbku so zvislým driekom.',
-      'Vysoká x-height: minuskuly d, o, p siahajú vysoko k verzálke H, horný doťah d je krátky.'
+      'Barlow Condensed je opticky úzke písmo (Condensed) navrhnuté na šetrenie miesta v riadku.',
+      'Kontrast je Monolinear – zvislé aj vodorovné ťahy majú takmer totožnú hrúbku.',
+      'Vysoká x-height zväčšuje vnútorné tvary a zlepšuje čitateľnosť z diaľky.'
     ]
   },
   {
-    id: 'cal-2',
+    id: 'cal-bodoni',
     type: 'calibrate',
-    title: 'Vizuálna diagnostika vzorníka',
-    description: 'Sleduj najmä moduláciu ťahu na zaoblených častiach znakov d, o, p a dĺžku horných a dolných doťahov.',
+    specimenId: 'bodoni-moda',
+    title: 'Vizuálna diagnostika reálneho písma',
+    description: 'Všímaj si vlasové vodorovné ťahy, pätky bez nábehu a pomer výšky minuskul voči verzálke.',
     target: { width: 'normal', contrast: 'dynamic', xHeight: 'low' },
-    accepted: { width: ['normal'], contrast: ['dynamic'], xHeight: ['low'] },
+    accepted: { width: ['normal'], contrast: ['dynamic'], xHeight: ['low', 'standard'] },
     reasons: [
-      'Šírka Normal: vyvážený kruhový/oválny pomer bez horizontálneho stláčania či naťahovania.',
-      'Kontrast Dynamic: ostrý prechod medzi hrubým zvislým driekom a vlasovým vodorovným ťahom.',
-      'Nízka x-height: minuskuly zaberajú len polovicu výšky verzálky H, doťahy sú výrazne dlhé.'
+      'Bodoni Moda má klasické proporcie šírky (Normal).',
+      'Extrémny rozdiel medzi hrubým driekom a vlasovým prepojom definuje Dynamic kontrast.',
+      'Nízka stredná výška s dlhými doťahmi dodáva písmu ušľachtilý, redakčný výraz.'
     ]
   },
   {
-    id: 'cal-3',
+    id: 'cal-michroma',
     type: 'calibrate',
-    title: 'Vizuálna diagnostika vzorníka',
-    description: 'Vyhodnoť horizontálnu siluetu slova a pomer hrúbky vodorovnej priečky písmena H.',
+    specimenId: 'michroma',
+    title: 'Vizuálna diagnostika reálneho písma',
+    description: 'Analyzuj horizontálne rozpätie znakov o, p, d a konštantnosť hrúbky linky.',
     target: { width: 'extended', contrast: 'monolinear', xHeight: 'high' },
     accepted: { width: ['extended'], contrast: ['monolinear'], xHeight: ['high'] },
     reasons: [
-      'Šírka Extended: široké otvorené tvary zdôrazňujú horizontálny ťah riadku.',
-      'Kontrast Monolinear: konštantná hrúbka ťahu bez výrazného stenčovania v oblúkoch.',
-      'Vysoká x-height: kompaktná bloková silueta s krátkym horným doťahom.'
+      'Michroma má výrazne široké znaky (Extended) s obdĺžnikovými vnútornými tvarmi.',
+      'Rovnomerná hrúbka ťahu bez tenkých vlasových častí (Monolinear).',
+      'Vysoká x-height robí riadok vizuálne súdržným a technickým.'
     ]
   },
   {
-    id: 'cal-4',
+    id: 'cal-josefin',
     type: 'calibrate',
-    title: 'Vizuálna diagnostika vzorníka',
-    description: 'Porovnaj vnútorný tvar znaku o s jeho zvislými ťahmi a všimni si strednú výšku voči H.',
-    target: { width: 'normal', contrast: 'medium', xHeight: 'standard' },
-    accepted: { width: ['normal'], contrast: ['medium'], xHeight: ['standard'] },
+    specimenId: 'josefin',
+    title: 'Vizuálna diagnostika reálneho písma',
+    description: 'Porovnaj výšku písmena x/o voči hornému doťahu d a skontroluj moduláciu ťahov.',
+    target: { width: 'normal', contrast: 'monolinear', xHeight: 'low' },
+    accepted: { width: ['normal'], contrast: ['monolinear'], xHeight: ['low'] },
     reasons: [
-      'Šírka Normal: klasické knižné a textové proporcie.',
-      'Kontrast Medium: zreteľne tenšie vodorovné ťahy, no bez extrémnych vlasových línií.',
-      'Stredná x-height: vyvážený pomer približne 2/3 výšky verzálky.'
+      'Josefin Sans stojí na geometrickej konštrukcii v normálnej šírke.',
+      'Ťah je Monolinear, no prekvapivo nízka x-height (okolo 50 %) zásadne mení charakter sadzby.',
+      'Práve preto sa bezpätkové písmo s nízkou x-height nehodí na 6 pt príbalové letáky.'
     ]
   },
   {
-    id: 'cal-5',
+    id: 'cal-garamond',
     type: 'calibrate',
-    title: 'Vizuálna diagnostika vzorníka',
-    description: 'Zameraj sa na extrémny kontrast ťahov a kompaktnú šírku písmen.',
+    specimenId: 'eb-garamond',
+    title: 'Vizuálna diagnostika reálneho písma',
+    description: 'Sleduj jemný kaligrafický prechod ťahov a dĺžku horných doťahov nad minuskulami.',
+    target: { width: 'normal', contrast: 'medium', xHeight: 'low' },
+    accepted: { width: ['normal'], contrast: ['medium'], xHeight: ['low', 'standard'] },
+    reasons: [
+      'EB Garamond má klasickú knižnú šírku (Normal).',
+      'Stredný kontrast (Medium) bez extrémnych vlasových ťahov zabezpečuje trvácnosť v tlači.',
+      'Nízka x-height necháva veľkorysé horné a dolné doťahy pre rýchle skenovanie tvaru slov.'
+    ]
+  },
+  {
+    id: 'cal-cormorant',
+    type: 'calibrate',
+    specimenId: 'cormorant',
+    title: 'Vizuálna diagnostika reálneho písma',
+    description: 'Vyhodnoť štíhlu vertikálnu kresbu, ostrosť kontrastu a pomer minuskul.',
     target: { width: 'condensed', contrast: 'dynamic', xHeight: 'low' },
-    accepted: { width: ['condensed'], contrast: ['dynamic'], xHeight: ['low'] },
+    accepted: { width: ['condensed', 'normal'], contrast: ['dynamic'], xHeight: ['low'] },
     reasons: [
-      'Šírka Condensed: vysoké, úzke proporcie typické pre titulkové a módne rezy.',
-      'Kontrast Dynamic: výrazný rozdiel medzi hlavným driekom a tenkými prepojmi.',
-      'Nízka x-height: dlhé štíhle doťahy podčiarkujú vertikálny charakter.'
-    ]
-  },
-  {
-    id: 'cal-6',
-    type: 'calibrate',
-    title: 'Vizuálna diagnostika vzorníka',
-    description: 'Odhadni proporcie širokého vzorníka so strednou moduláciou ťahu.',
-    target: { width: 'extended', contrast: 'medium', xHeight: 'standard' },
-    accepted: { width: ['extended'], contrast: ['medium'], xHeight: ['standard'] },
-    reasons: [
-      'Šírka Extended: veľkorysé horizontálne rozpätie znakov.',
-      'Kontrast Medium: viditeľné stenčenie vodorovných prvkov s príjemnou čitateľnosťou.',
-      'Stredná x-height: štandardné vyváženie minuskuly voči verzálke.'
+      'Cormorant Garamond je zúžený display rez (Condensed) navrhnutý pre veľké stupne.',
+      'Ostrý prechod medzi hrubým a tenkým ťahom spadá do Dynamic kontrastu.',
+      'Nízka x-height zvýrazňuje krehkosť a eleganciu pri plagátových a knižných titulkoch.'
     ]
   }
 ];
@@ -159,11 +281,11 @@ const BRIEF_TASKS = [
     description: 'Dlhé súvislé čítanie v ideálnej čitateľskej vzdialenosti. Písmo nesmie unavovať oko a musí podporovať plynulé rozpoznávanie siluet slov.',
     specs: ['Veľkosť: 10 pt', 'Papier: kvalitný Munken 90 g', 'Účel: dlhé súvislé čítanie'],
     target: { width: 'normal', contrast: 'medium', xHeight: 'standard' },
-    accepted: { width: ['normal'], contrast: ['medium', 'dynamic'], xHeight: ['low', 'standard'] },
+    accepted: { width: ['normal'], contrast: ['medium'], xHeight: ['low', 'standard'] },
     reasons: [
       'Width → Normal: prirodzený horizontálny rytmus pre pohodlný pohyb oka po riadku.',
-      'Contrast → Medium (príp. Dynamic): modulácia ťahu dodáva slovám charakter a vedie oko bez monotónnosti.',
-      'x-height → Standard / Low: dlhšie horné a dolné doťahy pomáhajú mozgu čítať celé tvary slov, nie jednotlivé písmená.'
+      'Contrast → Medium: mierna modulácia ťahu dodáva slovám charakter bez oslňovania očí.',
+      'x-height → Standard / Low: dlhšie horné a dolné doťahy pomáhajú mozgu čítať celé tvary slov.'
     ]
   },
   {
@@ -210,36 +332,6 @@ const BRIEF_TASKS = [
       'Contrast → Dynamic: 72 pt a hladká krieda umožňujú brilantnú reprodukciu vlasových ťahov bez straty detailu.',
       'x-height → Low: štíhle, pretiahnuté doťahy pôsobia ušľachtilo a kultivovane.'
     ]
-  },
-  {
-    id: 'brief-ui-dark',
-    type: 'brief',
-    tag: 'DIGITÁLNE ROZHRANIE · UI',
-    title: 'Mikro-popisky v mobilnej aplikácii (Dark Mode)',
-    description: 'Biely text na tmavom pozadí displeja pri 11 px. Popisky pri grafoch a ikonách musia zostať ostré bez rozostrenia na subpixelovej mriežke.',
-    specs: ['Veľkosť: 11 px', 'Režim: svetlý text na tmavom', 'Médium: OLED displej'],
-    target: { width: 'normal', contrast: 'monolinear', xHeight: 'high' },
-    accepted: { width: ['normal'], contrast: ['monolinear'], xHeight: ['high'] },
-    reasons: [
-      'Width → Normal: stabilné, otvorené proporcie pre krátke UI labely.',
-      'Contrast → Monolinear: v tmavom režime tenké ťahy miznú alebo blikajú na pixelovej mriežke.',
-      'x-height → High: výrazne zlepšuje čitateľnosť malých stupňov na obrazovkách.'
-    ]
-  },
-  {
-    id: 'brief-poster-spine',
-    type: 'brief',
-    tag: 'PLAGÁT · KNIŽNÝ CHRBÁT',
-    title: 'Monumentálny titulok na úzkom vertikálnom banneri',
-    description: 'Vysoký výstavný banner šírky 60 cm. Názov výstavy má pôsobiť masívne a zabrať celú šírku bez rozdelenia kľúčového slova na dva riadky.',
-    specs: ['Formát: úzky vertikál', 'Tlač: sieťotlač na plátno', 'Účel: maximálny dopad'],
-    target: { width: 'condensed', contrast: 'monolinear', xHeight: 'high' },
-    accepted: { width: ['condensed'], contrast: ['monolinear', 'medium'], xHeight: ['high'] },
-    reasons: [
-      'Width → Condensed: dovolí použiť výrazne väčší stupeň písma na rovnakú šírku riadku.',
-      'Contrast → Monolinear (príp. Medium): sieťotlač na plátno znesie silný, stabilný ťah bez tenkých detailov.',
-      'x-height → High: robí z titulku pevnú, monumentálnu grafickú masu.'
-    ]
   }
 ];
 
@@ -248,10 +340,11 @@ const ROUND_SIZE = 8;
 let rootEl = null;
 let context = null;
 let keyHandler = null;
+let resizeHandler = null;
 
 let state = {
-  mode: 'mix', // 'mix' | 'calibrate' | 'brief'
-  phase: 'playing', // 'playing' | 'feedback' | 'finished'
+  mode: 'mix',
+  phase: 'playing',
   tasks: [],
   taskIndex: 0,
   selection: { width: null, contrast: null, xHeight: null },
@@ -273,6 +366,26 @@ function shuffle(list) {
   return arr;
 }
 
+function findClosestRealSpecimen(params) {
+  let best = REAL_FONT_SPECIMENS[1];
+  let bestScore = -1;
+  REAL_FONT_SPECIMENS.forEach((spec) => {
+    let s = 0;
+    if (spec.width === params.width) s += 3;
+    if (spec.contrast === params.contrast) s += 3;
+    if (spec.xHeight === params.xHeight) s += 2;
+    if (s > bestScore) {
+      bestScore = s;
+      best = spec;
+    }
+  });
+  return best;
+}
+
+function getSpecimenById(id) {
+  return REAL_FONT_SPECIMENS.find((f) => f.id === id) || REAL_FONT_SPECIMENS[0];
+}
+
 function buildTaskQueue(mode) {
   if (mode === 'calibrate') {
     return shuffle(CALIBRATION_TASKS).slice(0, Math.min(ROUND_SIZE, CALIBRATION_TASKS.length));
@@ -280,7 +393,6 @@ function buildTaskQueue(mode) {
   if (mode === 'brief') {
     return shuffle(BRIEF_TASKS).slice(0, Math.min(ROUND_SIZE, BRIEF_TASKS.length));
   }
-  // MIX: striedanie kalibrácií a produkčných briefov (4 + 4)
   const cals = shuffle(CALIBRATION_TASKS).slice(0, 4);
   const briefs = shuffle(BRIEF_TASKS).slice(0, 4);
   const mixed = [];
@@ -299,9 +411,8 @@ function startNewRound(mode = state.mode) {
     phase: 'playing',
     tasks,
     taskIndex: 0,
-    // Pri briefe predvyplníme neutrálny východiskový stav, aby mal študent hneď živý náhľad
     selection: first.type === 'brief'
-      ? { width: 'normal', contrast: 'monolinear', xHeight: 'standard' }
+      ? { width: 'normal', contrast: 'monolinear', xHeight: 'high' }
       : { width: null, contrast: null, xHeight: null },
     score: 0,
     streak: 0,
@@ -402,7 +513,7 @@ function nextTask() {
     state.taskIndex += 1;
     const next = getCurrentTask();
     state.selection = next.type === 'brief'
-      ? { width: 'normal', contrast: 'monolinear', xHeight: 'standard' }
+      ? { width: 'normal', contrast: 'monolinear', xHeight: 'high' }
       : { width: null, contrast: null, xHeight: null };
     state.lastResult = null;
     state.phase = 'playing';
@@ -427,113 +538,121 @@ function handleKeyDown(e) {
 }
 
 /**
- * Parametrický SVG generátor vzorníka „H d o p“ s pravou optickou šírkou a kontrastom.
- * Žiadne mechanické CSS scaleX — menia sa priamo šírky znakov, counters a hrúbky ťahov.
+ * Vykreslí reálne písmo na HiDPI Canvas a zmeria jeho skutočnú výšku H, x a p.
  */
-function renderSpecimenSVG(params, { showGuides = true, maskPrefix = 'spec' } = {}) {
-  const widthMap = { condensed: 52, normal: 82, extended: 116 };
-  const vStrokeMap = { condensed: 12.5, normal: 15.5, extended: 17.5 };
-  const contrastRatioMap = { monolinear: 0.94, medium: 0.54, dynamic: 0.20 };
-  const xHeightRatioMap = { low: 0.50, standard: 0.66, high: 0.80 };
-  const gapMap = { condensed: 18, normal: 24, extended: 28 };
+function drawRealFontCanvas(canvas, specimen, showGuides) {
+  if (!canvas || !specimen) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width) return;
 
-  const W = widthMap[params.width] || widthMap.normal;
-  const v = vStrokeMap[params.width] || vStrokeMap.normal;
-  const h = Number((v * (contrastRatioMap[params.contrast] || 0.94)).toFixed(2));
-  const gap = gapMap[params.width] || 24;
+  const dpr = window.devicePixelRatio || 1;
+  const W = Math.round(rect.width);
+  const H = Math.round(rect.height || 230);
 
-  const yCap = 40;
-  const yBase = 164;
-  const yDesc = 200;
-  const capH = yBase - yCap; // 124
-  const xH = Math.round(capH * (xHeightRatioMap[params.xHeight] || 0.66));
-  const yX = yBase - xH;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
 
-  const totalW = 4 * W + 3 * gap;
-  const startX = Math.round((640 - totalW) / 2);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
 
-  const xHChar = startX;
-  const xDChar = startX + W + gap;
-  const xOChar = startX + 2 * (W + gap);
-  const xPChar = startX + 3 * (W + gap);
+  // Archívny papier
+  ctx.fillStyle = '#F3F1EC';
+  ctx.fillRect(0, 0, W, H);
 
-  const overshoot = 2;
-  const rxOut = W / 2;
-  const ryOut = xH / 2 + overshoot;
-  const rxIn = Math.max(8, W / 2 - v);
-  const ryIn = Math.max(8, ryOut - h);
-  const cyBowl = yX + xH / 2;
+  // Prispôsob veľkosť podľa šírky plátna
+  const scaleFactor = Math.min(1, W / 560);
+  const fontSize = Math.round(specimen.sizePx * scaleFactor);
+  const fontSpec = `${specimen.weight} ${fontSize}px ${specimen.family}`;
+  ctx.font = fontSpec;
+  ctx.textBaseline = 'alphabetic';
 
-  const crossY = Math.round(yCap + capH * 0.48 - h / 2);
+  const sampleWord = 'Hamburgefonstiv';
+  const wordWidth = ctx.measureText(sampleWord).width;
+  const finalSize = wordWidth > W - 88 ? Math.floor(fontSize * ((W - 88) / wordWidth)) : fontSize;
+  ctx.font = `${specimen.weight} ${finalSize}px ${specimen.family}`;
 
-  const maskD = `${maskPrefix}-mask-d`;
-  const maskO = `${maskPrefix}-mask-o`;
-  const maskP = `${maskPrefix}-mask-p`;
+  // Skutočné pixelové metriky vyrenderovaného reálneho písma
+  const mCap = ctx.measureText('H');
+  const mX = ctx.measureText('x');
+  const mDesc = ctx.measureText('pg');
 
-  const guidesMarkup = showGuides
-    ? `
-      <g class="svg-guides" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#7F7D77">
-        <line x1="20" y1="${yCap}" x2="620" y2="${yCap}" stroke="#CFCBC2" stroke-width="1" stroke-dasharray="3 3" />
-        <text x="24" y="${yCap - 5}">CAP / ASC</text>
+  const capH = mCap.actualBoundingBoxAscent || finalSize * 0.72;
+  const xH = mX.actualBoundingBoxAscent || finalSize * 0.50;
+  const descH = mDesc.actualBoundingBoxDescent || finalSize * 0.22;
+  const xPct = Math.round((xH / capH) * 100);
 
-        <line x1="20" y1="${yX}" x2="620" y2="${yX}" stroke="#D13223" stroke-width="1" stroke-dasharray="4 3" opacity="0.85" />
-        <text x="24" y="${yX - 5}" fill="#D13223">X-HEIGHT (${Math.round((xH / capH) * 100)} %)</text>
+  const baselineY = Math.round(H * 0.67);
+  const capY = Math.round(baselineY - capH);
+  const xY = Math.round(baselineY - xH);
+  const descY = Math.round(baselineY + descH);
 
-        <line x1="20" y1="${yBase}" x2="620" y2="${yBase}" stroke="#4D4C48" stroke-width="1" />
-        <text x="24" y="${yBase + 13}">BASELINE</text>
+  // Vodiace čiary metrík
+  if (showGuides) {
+    ctx.save();
+    ctx.font = '500 10px "IBM Plex Mono", monospace';
 
-        <line x1="20" y1="${yDesc}" x2="620" y2="${yDesc}" stroke="#CFCBC2" stroke-width="1" stroke-dasharray="3 3" />
-        <text x="24" y="${yDesc + 12}">DESC</text>
-      </g>
-    `
-    : `
-      <g class="svg-guides">
-        <line x1="24" y1="${yBase}" x2="616" y2="${yBase}" stroke="#CFCBC2" stroke-width="1" />
-      </g>
-    `;
+    // CAP line
+    ctx.strokeStyle = '#CFCBC2';
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(16, capY);
+    ctx.lineTo(W - 16, capY);
+    ctx.stroke();
+    ctx.fillStyle = '#7F7D77';
+    ctx.fillText('CAP', 18, capY - 5);
 
-  return `
-    <svg class="specimen-svg" viewBox="0 0 640 224" role="img" aria-label="Parametrický typografický vzorník H d o p">
-      <defs>
-        <mask id="${maskD}">
-          <rect x="0" y="0" width="640" height="224" fill="white" />
-          <ellipse cx="${xDChar + rxOut}" cy="${cyBowl}" rx="${rxIn}" ry="${ryIn}" fill="black" />
-        </mask>
-        <mask id="${maskO}">
-          <rect x="0" y="0" width="640" height="224" fill="white" />
-          <ellipse cx="${xOChar + rxOut}" cy="${cyBowl}" rx="${rxIn}" ry="${ryIn}" fill="black" />
-        </mask>
-        <mask id="${maskP}">
-          <rect x="0" y="0" width="640" height="224" fill="white" />
-          <ellipse cx="${xPChar + rxOut}" cy="${cyBowl}" rx="${rxIn}" ry="${ryIn}" fill="black" />
-        </mask>
-      </defs>
+    // X-HEIGHT line (švajčiarska červená)
+    ctx.strokeStyle = '#D13223';
+    ctx.setLineDash([5, 3]);
+    ctx.beginPath();
+    ctx.moveTo(16, xY);
+    ctx.lineTo(W - 16, xY);
+    ctx.stroke();
+    ctx.fillStyle = '#D13223';
+    ctx.fillText(`X-HEIGHT · ${xPct} %`, 18, xY - 5);
 
-      ${guidesMarkup}
+    // BASELINE
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#4D4C48';
+    ctx.beginPath();
+    ctx.moveTo(16, baselineY);
+    ctx.lineTo(W - 16, baselineY);
+    ctx.stroke();
+    ctx.fillStyle = '#4D4C48';
+    ctx.fillText('BASELINE', 18, baselineY + 13);
 
-      <g fill="#181817">
-        <!-- Znak H -->
-        <rect x="${xHChar}" y="${yCap}" width="${v}" height="${capH}" />
-        <rect x="${xHChar + W - v}" y="${yCap}" width="${v}" height="${capH}" />
-        <rect x="${xHChar + v - 0.5}" y="${crossY}" width="${W - 2 * v + 1}" height="${h}" />
+    // DESCENDER
+    ctx.strokeStyle = '#CFCBC2';
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(16, descY);
+    ctx.lineTo(W - 16, descY);
+    ctx.stroke();
+    ctx.fillStyle = '#7F7D77';
+    ctx.fillText('DESC', 18, descY + 12);
 
-        <!-- Znak d -->
-        <g mask="url(#${maskD})">
-          <ellipse cx="${xDChar + rxOut}" cy="${cyBowl}" rx="${rxOut}" ry="${ryOut}" />
-          <rect x="${xDChar + W - v}" y="${yCap}" width="${v}" height="${capH}" />
-        </g>
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = '#CFCBC2';
+    ctx.beginPath();
+    ctx.moveTo(20, baselineY);
+    ctx.lineTo(W - 20, baselineY);
+    ctx.stroke();
+  }
 
-        <!-- Znak o -->
-        <ellipse cx="${xOChar + rxOut}" cy="${cyBowl}" rx="${rxOut}" ry="${ryOut}" mask="url(#${maskO})" />
+  // Samotný vzorník reálneho písma
+  ctx.font = `${specimen.weight} ${finalSize}px ${specimen.family}`;
+  ctx.fillStyle = '#181817';
+  const measuredW = ctx.measureText(sampleWord).width;
+  const startX = Math.max(24, Math.round((W - measuredW) / 2));
+  ctx.fillText(sampleWord, startX, baselineY);
 
-        <!-- Znak p -->
-        <g mask="url(#${maskP})">
-          <ellipse cx="${xPChar + rxOut}" cy="${cyBowl}" rx="${rxOut}" ry="${ryOut}" />
-          <rect x="${xPChar}" y="${yX}" width="${v}" height="${yDesc - yX}" />
-        </g>
-      </g>
-    </svg>
-  `;
+  // Subtílny kontrolný detail znakov pod hlavným slovom
+  ctx.font = `${specimen.weight} ${Math.max(15, Math.round(finalSize * 0.28))}px ${specimen.family}`;
+  ctx.fillStyle = '#4D4C48';
+  const subText = 'H d o p a g e   0123456789   „Šťastný dizajn“';
+  const subW = ctx.measureText(subText).width;
+  ctx.fillText(subText, Math.max(24, Math.round((W - subW) / 2)), H - 14);
 }
 
 function labelForOption(axisKey, value) {
@@ -570,7 +689,7 @@ function renderSummary() {
           Úspešnosť parametrov: ${accuracy} % (${state.totalParamsHit}/${state.totalParamsPossible})
         </h3>
         <p class="feedback-note">
-          Každé typografické rozhodnutie je výsledkom média, veľkosti písma a priestoru. Nižšie máš prehľad optimálnych kombinácií z tohto kola.
+          Všetky vzorníky boli vykreslené v reálnych optických rezoch so živým meraním x-height z metrík fontu.
         </p>
         <div class="summary-stats">
           <div>
@@ -598,26 +717,32 @@ function renderSummary() {
   `;
 }
 
+function getActiveSpecimen(task, isFeedback) {
+  if (task.type === 'calibrate') {
+    return getSpecimenById(task.specimenId);
+  }
+  const params = isFeedback ? task.target : state.selection;
+  return findClosestRealSpecimen(params);
+}
+
 function renderTaskView() {
   const task = getCurrentTask();
   const isFeedback = state.phase === 'feedback';
   const isBrief = task.type === 'brief';
-
-  // Aký vzorník vykreslíme?
-  // - Pri KALIBRÁCII zobrazujeme cieľový neznámy vzorník (bez vodiacich čiar, kým nepotvrdí).
-  // - Pri BRIEFE zobrazujeme živý vzorník podľa toho, čo žiak práve naklikal (po vyhodnotení ukážeme cieľový).
-  const specimenParams = isBrief
-    ? (isFeedback ? task.target : state.selection)
-    : task.target;
+  const specimen = getActiveSpecimen(task, isFeedback);
 
   const showGuides = isBrief || isFeedback;
   const stageCaptionLeft = isBrief
-    ? (isFeedback ? 'OPTIMÁLNA ŠPECIFIKÁCIA PRE BRIEF' : 'ŽIVÝ NÁHĽAD TVOJEJ VOĽBY')
-    : (isFeedback ? 'ODHALENÉ METRIKY VZORNÍKA' : 'ANONYMNÝ VZORNÍK NA DIAGNOSTIKU');
+    ? (isFeedback ? 'OPTIMÁLNY REÁLNY VZORNÍK PRE BRIEF' : 'REÁLNY VZORNÍK PODĽA TVOJEJ VOĽBY')
+    : (isFeedback ? `ODHALENÉ PÍSMO: ${specimen.name.toUpperCase()}` : 'ANONYMNÉ REÁLNE PÍSMO NA DIAGNOSTIKU');
 
   const stageCaptionRight = showGuides
-    ? `${labelForOption('width', specimenParams.width).toUpperCase()} · ${labelForOption('contrast', specimenParams.contrast).toUpperCase()} · X-${labelForOption('xHeight', specimenParams.xHeight).toUpperCase()}`
+    ? `${labelForOption('width', specimen.width).toUpperCase()} · ${labelForOption('contrast', specimen.contrast).toUpperCase()} · X-${labelForOption('xHeight', specimen.xHeight).toUpperCase()}`
     : 'METRIKY SKRYTÉ';
+
+  const fontFooterLeft = (!isBrief && !isFeedback)
+    ? 'PÍSMO: SKRYTÉ DO OVERENIA'
+    : `REÁLNY REZ: ${specimen.name}`;
 
   const specsHtml = task.specs
     ? `<div class="matrix-specs-row">${task.specs.map((s) => `<span class="spec-chip">${s}</span>`).join('')}</div>`
@@ -722,12 +847,16 @@ function renderTaskView() {
           ${specsHtml}
         </div>
 
-        <div class="svg-stage">
+        <div class="canvas-stage">
           <div class="svg-stage-caption">
             <span>${stageCaptionLeft}</span>
             <span>${stageCaptionRight}</span>
           </div>
-          ${renderSpecimenSVG(specimenParams, { showGuides, maskPrefix: `m-${state.taskIndex}` })}
+          <canvas id="matrix-specimen-canvas" class="specimen-canvas"></canvas>
+          <div class="specimen-font-footer">
+            <span>${fontFooterLeft}</span>
+            <span>MERANÉ Z REÁLNYCH METRÍK FONTU</span>
+          </div>
         </div>
       </article>
 
@@ -739,6 +868,24 @@ function renderTaskView() {
   `;
 }
 
+function redrawCanvas() {
+  if (!rootEl || state.phase === 'finished') return;
+  const canvas = rootEl.querySelector('#matrix-specimen-canvas');
+  const task = getCurrentTask();
+  if (!canvas || !task) return;
+  const isFeedback = state.phase === 'feedback';
+  const showGuides = task.type === 'brief' || isFeedback;
+  const specimen = getActiveSpecimen(task, isFeedback);
+
+  drawRealFontCanvas(canvas, specimen, showGuides);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      const currentCanvas = rootEl?.querySelector('#matrix-specimen-canvas');
+      if (currentCanvas) drawRealFontCanvas(currentCanvas, specimen, showGuides);
+    });
+  }
+}
+
 function render() {
   if (!rootEl) return;
 
@@ -746,7 +893,7 @@ function render() {
     <div class="module-header">
       <div class="module-title-group">
         <h2>02 / SPEC // MATRIX</h2>
-        <p>Diagnostikuj proporcie písma a vyberaj správnu šírku, kontrast a x-height pre reálne zadania.</p>
+        <p>Diagnostikuj proporcie reálnych písiem a vyberaj správnu šírku, kontrast a x-height pre prax.</p>
       </div>
 
       <div class="module-controls">
@@ -788,6 +935,8 @@ function render() {
   rootEl.querySelector('#btn-matrix-submit')?.addEventListener('click', evaluateCurrentTask);
   rootEl.querySelector('#btn-matrix-next')?.addEventListener('click', nextTask);
   rootEl.querySelector('#btn-matrix-restart')?.addEventListener('click', () => startNewRound(state.mode));
+
+  requestAnimationFrame(redrawCanvas);
 }
 
 export function mount(container, ctx) {
@@ -795,7 +944,9 @@ export function mount(container, ctx) {
   context = ctx;
 
   keyHandler = (e) => handleKeyDown(e);
+  resizeHandler = () => redrawCanvas();
   window.addEventListener('keydown', keyHandler);
+  window.addEventListener('resize', resizeHandler);
 
   startNewRound('mix');
 }
@@ -804,6 +955,10 @@ export function unmount() {
   if (keyHandler) {
     window.removeEventListener('keydown', keyHandler);
     keyHandler = null;
+  }
+  if (resizeHandler) {
+    window.removeEventListener('resize', resizeHandler);
+    resizeHandler = null;
   }
   rootEl = null;
   context = null;
