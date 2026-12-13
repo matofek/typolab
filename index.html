@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TYPO // LAB</title>
+
+  <!-- UI fonty + historické revivaly pre vizuálnu ukážku v module CHRONO -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Besley:wght@700&family=Bodoni+Moda:opsz,wght@6..96,500&family=EB+Garamond:ital,wght@0,400;1,400&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Jost:wght@500&family=Libre+Baskerville:wght@400&family=Silkscreen&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <h1>TYPO // LAB</h1>
+        <span class="brand-sub">ŠUP KE · EDUKÁCIA</span>
+      </div>
+
+      <nav class="module-nav" id="module-nav" aria-label="Herné moduly">
+        <!-- Generované dynamicky cez app.js -->
+      </nav>
+
+      <div class="topbar-meta" id="topbar-meta">
+        <div class="meta-cell">
+          <span class="meta-label">REKORD</span>
+          <span class="meta-value" id="global-best">000</span>
+        </div>
+        <div class="meta-cell">
+          <span class="meta-label">SÉRIA</span>
+          <span class="meta-value" id="global-streak">00</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="stage" class="stage" aria-live="polite"></main>
+
+    <footer class="statusbar">
+      <span>OVLÁDANIE: KLIK ALEBO ŠÍPKY ← → + ENTER</span>
+      <span id="status-module">MODUL: INICIALIZÁCIA</span>
+    </footer>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
