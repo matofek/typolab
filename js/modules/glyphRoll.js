@@ -1,192 +1,512 @@
 /**
- * MODUL 05: GLYPH // ROLL 2.2
- * Vektorovo ostrá fullscreen fyzikálna typografická hra (3 kapitoly: Znak → Slovo → Sadzba).
+ * MODUL 05: GLYPH // ROLL 3.0
+ * Vektorovo ostrá fullscreen fyzikálna typografická hra.
  *
- * Opravy v2.2:
- * - Explicitné asynchrónne načítanie fontov (`document.fonts.load`) PRED výpočtom SDF masky:
- *   kolízna maska a vektorový znak teraz sedia na 100 % presne (koniec posunu v EB Garamond / Bodoni).
- * - Okrové bonusové body pre Extended [E] sú umiestnené bezpečne mimo dosah normálneho rezu
- *   aj Bold Boostu (min. 16 px mimo obrys, Extended rozšírené na 1.44×), takže bez [E] ich nie je možné vziať.
- * - Live aktualizácia počítadla červených bodov v pravom rohovom čipe pri každom zbere (0/2 → 1/2 → panel).
- * - Vyššie odsadenie spodného HUD textu nad ovládacou lištou, aby sa nikdy neprekrývali.
+ * Novinky v3.0:
+ * - 13-úrovňová knižnica variácií (3 kapitoly: Znak → Slovo → Sadzba). Každá nová kampaň
+ *   namieša čerstvú 5-kolovú zostavu písiem, znakov, anatomických názvov a diagnostických tagov.
+ * - 100 % autentické variabilné písma:
+ *     * Bold [SPACE] = reálna os wght (napr. 450 → 900) — ostré pätky ostávajú ako britva!
+ *     * Extended [E] = reálna os wdth (100 % → 125–148 %) na variabilných fontoch (Roboto Flex, Archivo) — bez deformácie!
+ * - Gulička ako otočné koliesko (knob) s červenou bodkou pri obvode a reálnou fyzikou odvaľovania.
+ * - Znížený, pokojný architektonický kontrast (#2D2C2A / #B8B3A8) a plynulejšia rotácia proti kinetóze.
  */
 
-const MASK_N = 420;
+const MASK_N = 400;
 const HALF_N = MASK_N / 2;
-const BALL_R = 5.4;
-const EXT_MAX = 1.44;
+const BALL_R = 5.8;
 
-const LEVELS = [
-  // =========================================================================
-  // KAPITOLA 1: JEDEN ZNAK A ANATÓMIA
-  // =========================================================================
-  {
-    id: 1,
-    chapter: 'KAPITOLA 01 · ZNAK',
-    title: '01 / Otvorené oblúky a chrbát',
-    fontName: 'Inter Bold',
-    category: 'Monolineárny neogrotesk',
-    mode: 'single',
-    anatomyBlind: false,
-    abilities: { extended: true, bold: false, kerning: false, leading: false },
-    hazardCount: 0,
-    zoom: 3.75,
-    brief: 'Otáčaj písmom [← →] a preskúmaj fragment tvaru. Drž [E] Extended, aby písmeno dosiahlo na okrový bonus ďaleko mimo obrys. Po 2/3 červených bodov sa v pravom rohu rovno vysunú tagy.',
-    slots: [
-      { id: 's0', char: 'S', fontWeight: 700, fontSize: 310, fontFamily: '"Inter", sans-serif', strokeBoost: 14, baseX: 0, baseY: 0 }
-    ],
-    spawnAnchor: { slot: 0, rx: 0.0, ry: 0.86 },
-    anatomyTargets: [
-      { id: 'a1', slot: 0, label: 'CHRBÁT (SPINE)', rx: 0.0, ry: 0.50 },
-      { id: 'a2', slot: 0, label: 'HORNÉ ZAKONČENIE', rx: 0.55, ry: 0.16 },
-      { id: 'a3', slot: 0, label: 'DOLNÉ ZAKONČENIE', rx: -0.58, ry: 0.84 }
-    ],
-    tags: [
-      { id: 'sans', label: 'Bezpätkové (Grotesk)', correct: true },
-      { id: 'mono', label: 'Monolineárny ťah', correct: true },
-      { id: 'xhigh', label: 'Otvorené zakončenia', correct: true },
-      { id: 'hairserif', label: 'Vlasové pätky', correct: false },
-      { id: 'dyn', label: 'Dynamický kontrast', correct: false },
-      { id: 'oblique', label: 'Kaligrafická šikmá os', correct: false }
-    ]
-  },
-  {
-    id: 2,
-    chapter: 'KAPITOLA 01 · ZNAK',
-    title: '02 / Dvojposchodová anatómia',
-    fontName: 'EB Garamond',
-    category: 'Renesančná antikva',
-    mode: 'single',
-    anatomyBlind: false,
-    abilities: { extended: true, bold: true, kerning: false, leading: false },
-    hazardCount: 2,
-    zoom: 3.85,
-    brief: 'Pozor na tmavé rizikové body — v rýchlosti ťa odrazia. V úzkom krku použi [SPACE] Bold Boost a na okrový bonus mimo obrys podrž [E] Extended.',
-    slots: [
-      { id: 's0', char: 'g', fontWeight: 500, fontSize: 300, fontFamily: '"EB Garamond", Georgia, serif', strokeBoost: 18, baseX: 0, baseY: 0 }
-    ],
-    spawnAnchor: { slot: 0, rx: 0.0, ry: 0.88 },
-    anatomyTargets: [
-      { id: 'a1', slot: 0, label: 'SLUČKA (LOOP)', rx: -0.35, ry: 0.86 },
-      { id: 'a2', slot: 0, label: 'OKO (BOWL)', rx: -0.35, ry: 0.34 },
-      { id: 'a3', slot: 0, label: 'UŠKO (EAR)', rx: 0.62, ry: 0.14 }
-    ],
-    tags: [
-      { id: 'ren', label: 'Renesančná antikva', correct: true },
-      { id: 'med', label: 'Stredný kontrast ťahov', correct: true },
-      { id: 'double', label: 'Dvojposchodová kresba', correct: true },
-      { id: 'sans', label: 'Bezpätkové (Grotesk)', correct: false },
-      { id: 'mono', label: 'Monolineárny ťah', correct: false },
-      { id: 'slab', label: 'Egyptienkové pätky', correct: false }
-    ]
-  },
-  {
-    id: 3,
-    chapter: 'KAPITOLA 01 · ZNAK',
-    title: '03 / Vlasový kontrast (Hľadanie naslepo)',
-    fontName: 'Bodoni Moda',
-    category: 'Klasicistická antikva (Didone)',
-    mode: 'single',
-    anatomyBlind: true,
-    abilities: { extended: true, bold: true, kerning: false, leading: false },
-    hazardCount: 2,
-    zoom: 3.85,
-    brief: 'Vlasové ťahy ťa nepustia bez [SPACE] Bold Boostu! Názvy častí hľadáš podľa tvaru — po 2/3 sa v pravom rohu vysunie diagnostika.',
-    slots: [
-      { id: 's0', char: 'R', fontWeight: 600, fontSize: 305, fontFamily: '"Bodoni Moda", serif', strokeBoost: 22, baseX: 0, baseY: 0 }
-    ],
-    spawnAnchor: { slot: 0, rx: -0.45, ry: 0.72 },
-    anatomyTargets: [
-      { id: 'a1', slot: 0, label: 'PÄTKA (SERIF)', rx: -0.62, ry: 0.94 },
-      { id: 'a2', slot: 0, label: 'BRUŠKO (BOWL)', rx: 0.42, ry: 0.28 },
-      { id: 'a3', slot: 0, label: 'CHVOST / NOHA (LEG)', rx: 0.65, ry: 0.90 }
-    ],
-    tags: [
-      { id: 'hairserif', label: 'Vlasové pätky bez nábehu', correct: true },
-      { id: 'dyn', label: 'Extrémny dynamický kontrast', correct: true },
-      { id: 'vert', label: 'Zvislá os tieňovania', correct: true },
-      { id: 'mono', label: 'Monolineárny ťah', correct: false },
-      { id: 'sans', label: 'Geometrický grotesk', correct: false },
-      { id: 'oblique', label: 'Šikmá kaligrafická os', correct: false }
-    ]
-  },
+const CHALLENGE_POOL = {
+  // POOL A1: KAPITOLA 1 — OBJAVOVANIE ANATÓMIE
+  ch1_discover: [
+    {
+      id: 'ch1-s-robotoflex',
+      chapter: 'KAPITOLA 01 · ZNAK',
+      title: 'Otvorené oblúky a chrbát',
+      fontName: 'Roboto Flex (Variable)',
+      category: 'Variabilný neogrotesk (wght + wdth)',
+      mode: 'single',
+      anatomyBlind: false,
+      abilities: { extended: true, bold: true, kerning: false, leading: false },
+      hazardCount: 0,
+      zoom: 3.65,
+      brief: 'Skúmaj fragment písma otáčaním [← →]. Toto variabilné písmo má pravú os šírky — podrž [E] Extended, aby si zachytil okrový bonus mimo obrys.',
+      slots: [
+        {
+          char: 'S', fontSize: 300, fontFamily: '"Roboto Flex", sans-serif',
+          baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 148,
+          baseX: 0, baseY: 0
+        }
+      ],
+      spawnAnchor: { slot: 0, rx: 0.0, ry: 0.86 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'CHRBÁT (SPINE)', rx: 0.0, ry: 0.50 },
+        { id: 'a2', slot: 0, label: 'HORNÉ ZAKONČENIE', rx: 0.55, ry: 0.16 },
+        { id: 'a3', slot: 0, label: 'DOLNÉ ZAKONČENIE', rx: -0.56, ry: 0.84 }
+      ],
+      tags: [
+        { id: 'sans', label: 'Bezpätkové (Grotesk)', correct: true },
+        { id: 'mono', label: 'Monolineárny ťah', correct: true },
+        { id: 'varw', label: 'Variabilná šírka (wdth)', correct: true },
+        { id: 'hairserif', label: 'Vlasové pätky', correct: false },
+        { id: 'dyn', label: 'Extrémny kontrast', correct: false },
+        { id: 'oblique', label: 'Kaligrafická šikmá os', correct: false }
+      ]
+    },
+    {
+      id: 'ch1-a-archivo',
+      chapter: 'KAPITOLA 01 · ZNAK',
+      title: 'Klenba, oko a ostroha',
+      fontName: 'Archivo (Variable)',
+      category: 'Americký grotesk (wght + wdth)',
+      mode: 'single',
+      anatomyBlind: false,
+      abilities: { extended: true, bold: true, kerning: false, leading: false },
+      hazardCount: 1,
+      zoom: 3.70,
+      brief: 'Dvojposchodová minuskula v grotesku. Podrž [E] pre optické rozšírenie na os wdth 125 % a získaj okrový bonus mimo normálnej šírky.',
+      slots: [
+        {
+          char: 'a', fontSize: 325, fontFamily: '"Archivo", sans-serif',
+          baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 125,
+          baseX: 0, baseY: 0
+        }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.35, ry: 0.78 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'KLENBA / RAMENO (ARCH)', rx: 0.05, ry: 0.14 },
+        { id: 'a2', slot: 0, label: 'BRUŠKO (BOWL)', rx: -0.58, ry: 0.72 },
+        { id: 'a3', slot: 0, label: 'OSTROHA (SPUR)', rx: 0.65, ry: 0.90 }
+      ],
+      tags: [
+        { id: 'sans', label: 'Bezpätkové (Grotesk)', correct: true },
+        { id: 'doublea', label: 'Dvojposchodová minuskula', correct: true },
+        { id: 'mono', label: 'Takmer rovnomerný ťah', correct: true },
+        { id: 'hairserif', label: 'Klasicistické vlasové pätky', correct: false },
+        { id: 'dyn', label: 'Vysoký dynamický kontrast', correct: false },
+        { id: 'geom', label: 'Jednoposchodová geometria', correct: false }
+      ]
+    },
+    {
+      id: 'ch1-g-garamond',
+      chapter: 'KAPITOLA 01 · ZNAK',
+      title: 'Dvojposchodové „g“ a uško',
+      fontName: 'EB Garamond (Variable)',
+      category: 'Renesančná antikva (wght)',
+      mode: 'single',
+      anatomyBlind: false,
+      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      hazardCount: 1,
+      zoom: 3.75,
+      brief: 'Klasická antikva bez osi Extended — namiesto toho využi pravý variabilný [SPACE] Bold (wght 450→800), ktorý zosilní krk a otvorí cestu k okrovým bonusom.',
+      slots: [
+        {
+          char: 'g', fontSize: 300, fontFamily: '"EB Garamond", Georgia, serif',
+          baseWght: 450, boldWght: 800, baseWdth: 100, extWdth: 100,
+          baseX: 0, baseY: 0
+        }
+      ],
+      spawnAnchor: { slot: 0, rx: 0.0, ry: 0.88 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'SLUČKA (LOOP)', rx: -0.35, ry: 0.86 },
+        { id: 'a2', slot: 0, label: 'HORNÉ OKO (BOWL)', rx: -0.35, ry: 0.34 },
+        { id: 'a3', slot: 0, label: 'UŠKO (EAR)', rx: 0.62, ry: 0.14 }
+      ],
+      tags: [
+        { id: 'ren', label: 'Renesančná antikva', correct: true },
+        { id: 'med', label: 'Stredný kaligrafický kontrast', correct: true },
+        { id: 'double', label: 'Dvojposchodová kresba', correct: true },
+        { id: 'sans', label: 'Bezpätkové (Grotesk)', correct: false },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false },
+        { id: 'slab', label: 'Egyptienkové pätky', correct: false }
+      ]
+    }
+  ],
 
-  // =========================================================================
-  // KAPITOLA 2: SLOVO — KERNING (Alt + ←/→ s 10s odpočtom)
-  // =========================================================================
-  {
-    id: 4,
-    chapter: 'KAPITOLA 02 · SLOVO',
-    title: '04 / Kerningový most (Alt + ←/→)',
-    fontName: 'Playfair Display',
-    category: 'Optický kerning šikmého páru',
-    mode: 'word',
-    anatomyBlind: true,
-    abilities: { extended: true, bold: true, kerning: true, leading: false },
-    hazardCount: 2,
-    zoom: 3.15,
-    kernMin: -180,
-    kernMax: 40,
-    kernScalePx: 0.48,
-    brief: 'Stiahni KERNING do mínusu cez [Alt + ←] (alebo Q / tlačidlo −20), kým sa šikmé ramená nespoja! Máš 10 s prejsť do druhého znaku skôr, než odskočia späť.',
-    slots: [
-      { id: 's0', char: 'A', fontWeight: 600, fontSize: 280, fontFamily: '"Playfair Display", serif', strokeBoost: 16, baseX: -112, baseY: 0 },
-      { id: 's1', char: 'V', fontWeight: 600, fontSize: 280, fontFamily: '"Playfair Display", serif', strokeBoost: 16, baseX: 112, baseY: 0 }
-    ],
-    spawnAnchor: { slot: 0, rx: -0.42, ry: 0.88 },
-    anatomyTargets: [
-      { id: 'a1', slot: 0, label: 'VRCHOL (APEX)', rx: 0.0, ry: 0.10 },
-      { id: 'a2', slot: 1, label: 'SPODNÝ HROT (VERTEX)', rx: 0.0, ry: 0.90 },
-      { id: 'a3', slot: 1, label: 'PRAVÉ RAMENO „V“', rx: 0.50, ry: 0.14 }
-    ],
-    tags: [
-      { id: 'kernpair', label: 'Šikmý kerningový pár (AV)', correct: true },
-      { id: 'dyn', label: 'Vysoký kontrast ťahov', correct: true },
-      { id: 'trans', label: 'Moderná titulková antikva', correct: true },
-      { id: 'mono', label: 'Monolineárny ťah', correct: false },
-      { id: 'sans', label: 'Bezpätkové písmo', correct: false },
-      { id: 'cond', label: 'Úzky rez (Condensed)', correct: false }
-    ]
-  },
+  // POOL A2: KAPITOLA 1 — HĽADANIE ANATÓMIE NASLEPO
+  ch1_blind: [
+    {
+      id: 'ch1-R-bodoni',
+      chapter: 'KAPITOLA 01 · ZNAK',
+      title: 'Vlasové pätky a kontrast Didone',
+      fontName: 'Bodoni Moda (Variable)',
+      category: 'Klasicistická antikva (wght 450→900)',
+      mode: 'single',
+      anatomyBlind: true,
+      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      hazardCount: 2,
+      zoom: 3.75,
+      brief: 'Skutočný variabilný Bodoni: podrž [SPACE] pre plynulý prechod wght 450→900 — pätky ostanú ostré ako britva! Nájdi anatomické časti naslepo.',
+      slots: [
+        {
+          char: 'R', fontSize: 300, fontFamily: '"Bodoni Moda", serif',
+          baseWght: 450, boldWght: 900, baseWdth: 100, extWdth: 100,
+          baseX: 0, baseY: 0
+        }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.45, ry: 0.72 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'VLASOVÁ PÄTKA (SERIF)', rx: -0.62, ry: 0.94 },
+        { id: 'a2', slot: 0, label: 'BRUŠKO (BOWL)', rx: 0.42, ry: 0.28 },
+        { id: 'a3', slot: 0, label: 'NOHA / CHVOST (LEG)', rx: 0.65, ry: 0.90 }
+      ],
+      tags: [
+        { id: 'hairserif', label: 'Vlasové pätky bez nábehu', correct: true },
+        { id: 'dyn', label: 'Extrémny dynamický kontrast', correct: true },
+        { id: 'vert', label: 'Zvislá os tieňovania', correct: true },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false },
+        { id: 'sans', label: 'Geometrický grotesk', correct: false },
+        { id: 'oblique', label: 'Šikmá kaligrafická os', correct: false }
+      ]
+    },
+    {
+      id: 'ch1-Q-playfair',
+      chapter: 'KAPITOLA 01 · ZNAK',
+      title: 'Kruhový ťah a chvost verzálky',
+      fontName: 'Playfair Display (Variable)',
+      category: 'Moderná titulková antikva (wght)',
+      mode: 'single',
+      anatomyBlind: true,
+      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      hazardCount: 2,
+      zoom: 3.70,
+      brief: 'Tenký vrchol a spodok oválu vyžaduje [SPACE] Variable Bold (wght 450→900). Nájdi chvost a zvislé drieky tieňovania naslepo.',
+      slots: [
+        {
+          char: 'Q', fontSize: 275, fontFamily: '"Playfair Display", serif',
+          baseWght: 450, boldWght: 900, baseWdth: 100, extWdth: 100,
+          baseX: 0, baseY: 0
+        }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.78, ry: 0.45 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'ĽAVÝ OBLÚK (BOWL)', rx: -0.82, ry: 0.40 },
+        { id: 'a2', slot: 0, label: 'PRAVÝ OBLÚK (BOWL)', rx: 0.82, ry: 0.40 },
+        { id: 'a3', slot: 0, label: 'CHVOST (TAIL)', rx: 0.58, ry: 0.92 }
+      ],
+      tags: [
+        { id: 'trans', label: 'Titulková antikva', correct: true },
+        { id: 'dyn', label: 'Vysoký kontrast ťahov', correct: true },
+        { id: 'vert', label: 'Zvislá os tieňovania', correct: true },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false },
+        { id: 'sans', label: 'Bezpätkové písmo', correct: false },
+        { id: 'slab', label: 'Hranaté blokové pätky', correct: false }
+      ]
+    },
+    {
+      id: 'ch1-k-fraunces',
+      chapter: 'KAPITOLA 01 · ZNAK',
+      title: 'Horný doťah, rameno a noha',
+      fontName: 'Fraunces (Variable)',
+      category: 'Organická antikva (wght 450→900)',
+      mode: 'single',
+      anatomyBlind: true,
+      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      hazardCount: 2,
+      zoom: 3.75,
+      brief: 'Expresívna organická antikva s guľôčkovými a mäkkými zakončeniami. Preskúmaj horný doťah, diagonálne rameno a nohu.',
+      slots: [
+        {
+          char: 'k', fontSize: 300, fontFamily: '"Fraunces", Georgia, serif',
+          baseWght: 450, boldWght: 900, baseWdth: 100, extWdth: 100,
+          baseX: 0, baseY: 0
+        }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.50, ry: 0.65 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'HORNÝ DOŤAH (ASCENDER)', rx: -0.55, ry: 0.12 },
+        { id: 'a2', slot: 0, label: 'RAMENO (ARM)', rx: 0.52, ry: 0.42 },
+        { id: 'a3', slot: 0, label: 'NOHA (LEG)', rx: 0.65, ry: 0.90 }
+      ],
+      tags: [
+        { id: 'org', label: 'Organická / mäkká antikva', correct: true },
+        { id: 'bracket', label: 'Pätky s plynulým nábehom', correct: true },
+        { id: 'med', label: 'Stredný až vyšší kontrast', correct: true },
+        { id: 'hairserif', label: 'Vlasové pätky bez nábehu', correct: false },
+        { id: 'sans', label: 'Bezpätkový grotesk', correct: false },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false }
+      ]
+    },
+    {
+      id: 'ch1-amp-cormorant',
+      chapter: 'KAPITOLA 01 · ZNAK',
+      title: 'Kríženie slučiek ampersandu',
+      fontName: 'Cormorant Garamond (Variable)',
+      category: 'Display renesančná antikva (wght)',
+      mode: 'single',
+      anatomyBlind: true,
+      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      hazardCount: 2,
+      zoom: 3.70,
+      brief: 'Kaligrafický ampersand (ligatúra „Et“). Pomocou [SPACE] Variable Bold prejdi cez jemné kríženie ťahov do oboch slučiek.',
+      slots: [
+        {
+          char: '&', fontSize: 295, fontFamily: '"Cormorant Garamond", Georgia, serif',
+          baseWght: 500, boldWght: 700, baseWdth: 100, extWdth: 100,
+          baseX: 0, baseY: 0
+        }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.35, ry: 0.78 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'HORNÁ SLUČKA (UPPER BOWL)', rx: -0.15, ry: 0.16 },
+        { id: 'a2', slot: 0, label: 'KRÍŽENIE ŤAHOV (JUNCTION)', rx: 0.05, ry: 0.56 },
+        { id: 'a3', slot: 0, label: 'KONCOVÝ CHVOST (TERMINAL)', rx: 0.68, ry: 0.62 }
+      ],
+      tags: [
+        { id: 'lig', label: 'Ligatúra „Et“ (Ampersand)', correct: true },
+        { id: 'dyn', label: 'Výrazný display kontrast', correct: true },
+        { id: 'oblique', label: 'Kaligrafický šikmý ráz', correct: true },
+        { id: 'sans', label: 'Geometrický grotesk', correct: false },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false },
+        { id: 'slab', label: 'Egyptienka (Slab Serif)', correct: false }
+      ]
+    }
+  ],
 
-  // =========================================================================
-  // KAPITOLA 3: SADZBA — RIADKY A PREKLAD / LEADING (Alt + ↑/↓ s 10s odpočtom)
-  // =========================================================================
-  {
-    id: 5,
-    chapter: 'KAPITOLA 03 · SADZBA',
-    title: '05 / Kolízia riadkov · Preklad (Alt + ↑/↓)',
-    fontName: 'Libre Baskerville',
-    category: 'Dvojriadková sadzba · Leading',
-    mode: 'block',
-    anatomyBlind: true,
-    abilities: { extended: true, bold: true, kerning: false, leading: true },
-    hazardCount: 3,
-    zoom: 3.05,
-    leadMin: -140,
-    leadMax: 40,
-    leadScalePx: 0.56,
-    brief: 'Dva riadky sadzby nad sebou. Zníž PREKLAD RIADKOV cez [Alt + ↑] (alebo Q / −20), kým dolný doťah horného riadku nespojí cestu na spodný riadok! Máš 10 s prejsť dole.',
-    slots: [
-      { id: 's0', char: 'p', fontWeight: 700, fontSize: 235, fontFamily: '"Libre Baskerville", Georgia, serif', strokeBoost: 15, baseX: 0, baseY: -124 },
-      { id: 's1', char: 'H', fontWeight: 700, fontSize: 235, fontFamily: '"Libre Baskerville", Georgia, serif', strokeBoost: 15, baseX: 0, baseY: 124 }
-    ],
-    spawnAnchor: { slot: 0, rx: 0.35, ry: 0.42 },
-    anatomyTargets: [
-      { id: 'a1', slot: 0, label: 'DOLNÝ DOŤAH (DESCENDER)', rx: -0.45, ry: 0.92 },
-      { id: 'a2', slot: 1, label: 'PRIEČKA (CROSSBAR)', rx: 0.0, ry: 0.52 },
-      { id: 'a3', slot: 1, label: 'PRAVÁ DOLNÁ PÄTKA', rx: 0.62, ry: 0.92 }
-    ],
-    tags: [
-      { id: 'trans', label: 'Prechodová antikva', correct: true },
-      { id: 'leading', label: 'Kolízia doťahov pri nízkom preklade', correct: true },
-      { id: 'med', label: 'Stredný kontrast + nábehové pätky', correct: true },
-      { id: 'sans', label: 'Bezpätkové písmo', correct: false },
-      { id: 'kernpair', label: 'Horizontálny kerningový pár', correct: false },
-      { id: 'mono', label: 'Monolineárny ťah', correct: false }
-    ]
+  // POOL B: KAPITOLA 2 — SLOVO & KERNING (Alt + ←/→ s 10s odpočtom)
+  ch2_kerning: [
+    {
+      id: 'ch2-AV-playfair',
+      chapter: 'KAPITOLA 02 · SLOVO',
+      title: 'Kerningový most: šikmý pár AV',
+      fontName: 'Playfair Display (Variable)',
+      category: 'Optický kerning šikmých verzálok',
+      mode: 'word',
+      anatomyBlind: true,
+      abilities: { extended: false, bold: true, kerning: true, leading: false },
+      hazardCount: 2,
+      zoom: 3.10,
+      kernMin: -180,
+      kernMax: 40,
+      kernScalePx: 0.50,
+      brief: 'Stiahni KERNING do mínusu cez [Alt + ←] (alebo Q / −20), kým sa ramená A a V nespoja! Máš 10 s prejsť do druhého písmena skôr, než odskočia späť.',
+      slots: [
+        { char: 'A', fontSize: 275, fontFamily: '"Playfair Display", serif', baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: -112, baseY: 0 },
+        { char: 'V', fontSize: 275, fontFamily: '"Playfair Display", serif', baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: 112, baseY: 0 }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.42, ry: 0.88 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'VRCHOL „A“ (APEX)', rx: 0.0, ry: 0.12 },
+        { id: 'a2', slot: 1, label: 'SPODNÝ HROT „V“ (VERTEX)', rx: 0.0, ry: 0.88 },
+        { id: 'a3', slot: 1, label: 'PRAVÉ RAMENO „V“', rx: 0.50, ry: 0.16 }
+      ],
+      tags: [
+        { id: 'kernpair', label: 'Šikmý kerningový pár (AV)', correct: true },
+        { id: 'dyn', label: 'Vysoký kontrast ťahov', correct: true },
+        { id: 'trans', label: 'Moderná titulková antikva', correct: true },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false },
+        { id: 'sans', label: 'Bezpätkové písmo', correct: false },
+        { id: 'cond', label: 'Úzky rez (Condensed)', correct: false }
+      ]
+    },
+    {
+      id: 'ch2-To-garamond',
+      chapter: 'KAPITOLA 02 · SLOVO',
+      title: 'Previslý kerning pod ramenom: To',
+      fontName: 'EB Garamond (Variable)',
+      category: 'Kerning verzálky a minuskuly',
+      mode: 'word',
+      anatomyBlind: true,
+      abilities: { extended: false, bold: true, kerning: true, leading: false },
+      hazardCount: 2,
+      zoom: 3.15,
+      kernMin: -180,
+      kernMax: 40,
+      kernScalePx: 0.50,
+      brief: 'Pod pravým ramenom verzálky T vzniká optická diera. Zasuň minuskulu pod rameno cez [Alt + ←] (Q / −20) a využi 10 s okno na prechod!',
+      slots: [
+        { char: 'T', fontSize: 280, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: -95, baseY: 0 },
+        { char: 'o', fontSize: 280, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: 95, baseY: 36 }
+      ],
+      spawnAnchor: { slot: 0, rx: 0.0, ry: 0.86 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'HORNÉ RAMENO „T“ (ARM)', rx: -0.60, ry: 0.14 },
+        { id: 'a2', slot: 1, label: 'ĽAVÝ OBLÚK „o“', rx: -0.78, ry: 0.50 },
+        { id: 'a3', slot: 1, label: 'PRAVÝ OBLÚK „o“', rx: 0.78, ry: 0.50 }
+      ],
+      tags: [
+        { id: 'overhang', label: 'Previslý kerning (To)', correct: true },
+        { id: 'ren', label: 'Renesančná antikva', correct: true },
+        { id: 'oblique', label: 'Šikmá os tieňovania na „o“', correct: true },
+        { id: 'sans', label: 'Bezpätkový grotesk', correct: false },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false },
+        { id: 'hairserif', label: 'Vlasové pätky bez nábehu', correct: false }
+      ]
+    },
+    {
+      id: 'ch2-WA-robotoflex',
+      chapter: 'KAPITOLA 02 · SLOVO',
+      title: 'Široký pár a variabilná šírka: WA',
+      fontName: 'Roboto Flex (Variable)',
+      category: 'Kerning + variabilný wdth grotesk',
+      mode: 'word',
+      anatomyBlind: true,
+      abilities: { extended: true, bold: true, kerning: true, leading: false },
+      hazardCount: 2,
+      zoom: 2.95,
+      kernMin: -180,
+      kernMax: 40,
+      kernScalePx: 0.52,
+      brief: 'Kombinuj záporný KERNING [Alt + ←] a pravé [E] Extended (os wdth), aby si premostil šikmú medzeru medzi W a A!',
+      slots: [
+        { char: 'W', fontSize: 255, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 132, baseX: -128, baseY: 0 },
+        { char: 'A', fontSize: 255, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 132, baseX: 128, baseY: 0 }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.58, ry: 0.25 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'STREDNÝ VRCHOL „W“', rx: 0.0, ry: 0.24 },
+        { id: 'a2', slot: 1, label: 'PRIEČKA „A“ (CROSSBAR)', rx: 0.0, ry: 0.66 },
+        { id: 'a3', slot: 1, label: 'PRAVÁ NOHA „A“', rx: 0.58, ry: 0.88 }
+      ],
+      tags: [
+        { id: 'kernpair', label: 'Šikmý kerningový pár (WA)', correct: true },
+        { id: 'sans', label: 'Bezpätkový neogrotesk', correct: true },
+        { id: 'mono', label: 'Monolineárny ťah', correct: true },
+        { id: 'dyn', label: 'Extrémny kontrast ťahov', correct: false },
+        { id: 'hairserif', label: 'Vlasové pätky', correct: false },
+        { id: 'ren', label: 'Renesančná antikva', correct: false }
+      ]
+    }
+  ],
+
+  // POOL C: KAPITOLA 3 — SADZBA & PREKLAD / LEADING (Alt + ↑/↓ s 10s odpočtom)
+  ch3_leading: [
+    {
+      id: 'ch3-pH-playfair',
+      chapter: 'KAPITOLA 03 · SADZBA',
+      title: 'Kolízia riadkov · Preklad (p / H)',
+      fontName: 'Playfair Display (Variable)',
+      category: 'Dvojriadková sadzba · Leading',
+      mode: 'block',
+      anatomyBlind: true,
+      abilities: { extended: false, bold: true, kerning: false, leading: true },
+      hazardCount: 2,
+      zoom: 3.00,
+      leadMin: -150,
+      leadMax: 40,
+      leadScalePx: 0.58,
+      brief: 'Dva riadky nad sebou. Zníž PREKLAD RIADKOV cez [Alt + ↑] (Q / −20), kým dolný doťah „p“ nenarazí na spodný riadok „H“! Máš 10 s prejsť dole.',
+      slots: [
+        { char: 'p', fontSize: 235, fontFamily: '"Playfair Display", serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: 0, baseY: -124 },
+        { char: 'H', fontSize: 235, fontFamily: '"Playfair Display", serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: 0, baseY: 124 }
+      ],
+      spawnAnchor: { slot: 0, rx: 0.35, ry: 0.36 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'DOLNÝ DOŤAH (DESCENDER)', rx: -0.45, ry: 0.90 },
+        { id: 'a2', slot: 1, label: 'PRIEČKA „H“ (CROSSBAR)', rx: 0.0, ry: 0.52 },
+        { id: 'a3', slot: 1, label: 'PRAVÁ DOLNÁ PÄTKA', rx: 0.62, ry: 0.92 }
+      ],
+      tags: [
+        { id: 'leading', label: 'Kolízia doťahov pri nízkom preklade', correct: true },
+        { id: 'trans', label: 'Titulková antikva', correct: true },
+        { id: 'dyn', label: 'Vysoký kontrast ťahov', correct: true },
+        { id: 'sans', label: 'Bezpätkové písmo', correct: false },
+        { id: 'kernpair', label: 'Horizontálny kerning', correct: false },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false }
+      ]
+    },
+    {
+      id: 'ch3-gd-garamond',
+      chapter: 'KAPITOLA 03 · SADZBA',
+      title: 'Slučka a horný doťah · Preklad (g / d)',
+      fontName: 'EB Garamond (Variable)',
+      category: 'Knižná sadzba · Tesné riadkovanie',
+      mode: 'block',
+      anatomyBlind: true,
+      abilities: { extended: false, bold: true, kerning: false, leading: true },
+      hazardCount: 2,
+      zoom: 3.05,
+      leadMin: -150,
+      leadMax: 40,
+      leadScalePx: 0.58,
+      brief: 'V knižnej sadzbe s príliš tesným riadkovaním narážajú dolné doťahy do horných. Stiahni PREKLAD cez [Alt + ↑] (Q / −20) a prejdi zo slučky „g“ do doťahu „d“.',
+      slots: [
+        { char: 'g', fontSize: 235, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: -12, baseY: -122 },
+        { char: 'd', fontSize: 235, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: -12, baseY: 122 }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.25, ry: 0.34 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'DOLNÁ SLUČKA „g“ (LOOP)', rx: 0.0, ry: 0.88 },
+        { id: 'a2', slot: 1, label: 'HORNÝ DOŤAH „d“ (ASCENDER)', rx: 0.45, ry: 0.14 },
+        { id: 'a3', slot: 1, label: 'BRUŠKO „d“ (BOWL)', rx: -0.55, ry: 0.72 }
+      ],
+      tags: [
+        { id: 'leading', label: 'Kolízia doťahov (Descender ↔ Ascender)', correct: true },
+        { id: 'ren', label: 'Renesančná antikva', correct: true },
+        { id: 'med', label: 'Stredný kaligrafický kontrast', correct: true },
+        { id: 'sans', label: 'Bezpätkový grotesk', correct: false },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false },
+        { id: 'kernpair', label: 'Horizontálny kerningový pár', correct: false }
+      ]
+    },
+    {
+      id: 'ch3-yb-robotoflex',
+      chapter: 'KAPITOLA 03 · SADZBA',
+      title: 'Bezpätková sadzba · Preklad (y / b)',
+      fontName: 'Roboto Flex (Variable)',
+      category: 'Dvojriadkový grotesk · Leading + wdth',
+      mode: 'block',
+      anatomyBlind: true,
+      abilities: { extended: true, bold: true, kerning: false, leading: true },
+      hazardCount: 2,
+      zoom: 2.95,
+      leadMin: -150,
+      leadMax: 40,
+      leadScalePx: 0.58,
+      brief: 'Stiahni PREKLAD RIADKOV cez [Alt + ↑] (Q / −20) a spoj chvost „y“ s horným doťahom „b“. Nezabudni ani na okrový bonus cez pravé [E] Extended!',
+      slots: [
+        { char: 'y', fontSize: 235, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 138, baseX: 0, baseY: -120 },
+        { char: 'b', fontSize: 235, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 138, baseX: 0, baseY: 120 }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.45, ry: 0.25 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'CHVOST „y“ (DESCENDER)', rx: -0.25, ry: 0.88 },
+        { id: 'a2', slot: 1, label: 'HORNÝ DOŤAH „b“ (ASCENDER)', rx: -0.52, ry: 0.14 },
+        { id: 'a3', slot: 1, label: 'BRUŠKO „b“ (BOWL)', rx: 0.58, ry: 0.70 }
+      ],
+      tags: [
+        { id: 'leading', label: 'Tesný preklad riadkov (Leading)', correct: true },
+        { id: 'sans', label: 'Bezpätkový neogrotesk', correct: true },
+        { id: 'mono', label: 'Monolineárny ťah', correct: true },
+        { id: 'hairserif', label: 'Vlasové pätky', correct: false },
+        { id: 'dyn', label: 'Extrémny kontrast ťahov', correct: false },
+        { id: 'ren', label: 'Renesančná antikva', correct: false }
+      ]
+    }
+  ]
+};
+
+// Palety (Jemný anti-kinetózny kontrast vs Stredný kontrast)
+const PALETTES = {
+  calm: {
+    name: 'JEMNÝ',
+    bg: '#2D2C2A',
+    glyph: '#B8B3A8',
+    wheelBody: '#2A2927',
+    wheelRim: '#585650',
+    wheelHub: '#B8B3A8',
+    accentRed: '#C83B2B',
+    accentOchre: '#C99636',
+    guideCap: 'rgba(216, 212, 202, 0.14)',
+    guideBase: 'rgba(216, 212, 202, 0.24)',
+    guideX: 'rgba(200, 59, 43, 0.42)',
+    axisCenter: 'rgba(216, 212, 202, 0.06)'
+  },
+  medium: {
+    name: 'STREDNÝ',
+    bg: '#201F1E',
+    glyph: '#DAD6CC',
+    wheelBody: '#1F1E1D',
+    wheelRim: '#5A5852',
+    wheelHub: '#DAD6CC',
+    accentRed: '#D13223',
+    accentOchre: '#D99B26',
+    guideCap: 'rgba(243, 241, 236, 0.16)',
+    guideBase: 'rgba(243, 241, 236, 0.30)',
+    guideX: 'rgba(209, 50, 35, 0.48)',
+    axisCenter: 'rgba(243, 241, 236, 0.07)'
   }
-];
+};
 
 let rootEl = null;
 let context = null;
@@ -201,15 +521,17 @@ let loadToken = 0;
 const keys = { left: false, right: false, bold: false, extended: false };
 
 let state = {
+  campaign: [],
   levelIdx: 0,
-  phase: 'loading', // 'loading' | 'playing' | 'won' | 'all_won'
+  phase: 'loading',
+  paletteKey: 'calm',
   isPseudoFs: false,
   diagCollapsed: false,
   theta: 0,
   omega: 0,
-  zoomCur: 3.75,
-  zoomTarget: 3.75,
-  extFactor: 1.0,
+  zoomCur: 3.65,
+  zoomTarget: 3.65,
+  extAmount: 0.0,
   boldAmount: 0.0,
   boldEnergy: 100,
 
@@ -219,7 +541,7 @@ let state = {
   leadTimer: 0,
 
   slots: [],
-  ball: { x: 0, y: 0, vx: 0, vy: 0, ownerIdx: 0, invuln: 0, safeX: 0, safeY: 0 },
+  ball: { x: 0, y: 0, vx: 0, vy: 0, ownerIdx: 0, invuln: 0, safeX: 0, safeY: 0, spinAngle: 0, spinOmega: 0 },
   redOrbs: [],
   ochreOrbs: [],
   hazards: [],
@@ -233,27 +555,107 @@ let state = {
   elapsed: 0
 };
 
-// ===========================================================================
-// EXPLICITNÉ NAČÍTANIE FONTOV + OBOJSTRANNÝ SIGNED DISTANCE FIELD
-// ===========================================================================
+function shuffle(list) {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildRandomCampaign() {
+  const disc = shuffle(CHALLENGE_POOL.ch1_discover);
+  const blind = shuffle(CHALLENGE_POOL.ch1_blind);
+  const kern = shuffle(CHALLENGE_POOL.ch2_kerning);
+  const lead = shuffle(CHALLENGE_POOL.ch3_leading);
+
+  const picked = [
+    disc[0],
+    blind[0],
+    blind[1],
+    kern[0],
+    lead[0]
+  ];
+
+  return picked.map((lvl, idx) => ({
+    ...lvl,
+    roundNum: idx + 1,
+    tags: shuffle(lvl.tags)
+  }));
+}
+
+function getLevel() {
+  return state.campaign[state.levelIdx] || state.campaign[0];
+}
+
+function formatStretchKeyword(pct) {
+  if (pct >= 140) return 'extra-expanded';
+  if (pct >= 120) return 'expanded';
+  if (pct >= 108) return 'semi-expanded';
+  return 'normal';
+}
+
+function applyVariableFont(ctx, slot, wght, wdthPct, usePercentStretch = true) {
+  const w = Math.round(wght);
+  const pct = Math.round(wdthPct);
+  if (slot.extWdth > 100 && pct > 100) {
+    if (usePercentStretch) {
+      ctx.font = `${w} ${pct}% ${slot.fontSize}px ${slot.fontFamily}`;
+      if ('fontStretch' in ctx) ctx.fontStretch = `${pct}%`;
+    } else {
+      const kw = formatStretchKeyword(pct);
+      ctx.font = `${kw} ${w} ${slot.fontSize}px ${slot.fontFamily}`;
+      if ('fontStretch' in ctx) ctx.fontStretch = kw;
+    }
+  } else {
+    ctx.font = `${w} ${slot.fontSize}px ${slot.fontFamily}`;
+    if ('fontStretch' in ctx) ctx.fontStretch = 'normal';
+  }
+}
 
 async function ensureLevelFontsLoaded(lvl) {
   if (!document.fonts || typeof document.fonts.load !== 'function') return;
-  const tasks = lvl.slots.map((s) => {
-    const css = `${s.fontWeight} ${s.fontSize}px ${s.fontFamily}`;
-    return document.fonts.load(css, `${s.char}Hxpg`).catch(() => {});
+  const tasks = [];
+  lvl.slots.forEach((s) => {
+    const sample = `${s.char}Hxpg`;
+    tasks.push(document.fonts.load(`${s.baseWght} ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
+    tasks.push(document.fonts.load(`${s.boldWght} ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
+    if (s.extWdth > 100) {
+      tasks.push(document.fonts.load(`${s.baseWght} ${s.extWdth}% ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
+      tasks.push(document.fonts.load(`expanded ${s.baseWght} ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
+    }
   });
   tasks.push(document.fonts.load('600 12px "IBM Plex Mono"', '0123456789').catch(() => {}));
   await Promise.all(tasks);
   await document.fonts.ready;
 }
 
+function detectWidthAxisSupport(slot) {
+  if (slot.extWdth <= 100) return { supported: false, usePercent: true };
+  const c = document.createElement('canvas');
+  c.width = 400;
+  c.height = 100;
+  const ctx = c.getContext('2d');
+
+  applyVariableFont(ctx, slot, slot.baseWght, 100, true);
+  const wBase = ctx.measureText(slot.char).width;
+
+  applyVariableFont(ctx, slot, slot.baseWght, slot.extWdth, true);
+  const wPct = ctx.measureText(slot.char).width;
+  if (wPct > wBase * 1.07) return { supported: true, usePercent: true };
+
+  applyVariableFont(ctx, slot, slot.baseWght, slot.extWdth, false);
+  const wKw = ctx.measureText(slot.char).width;
+  if (wKw > wBase * 1.07) return { supported: true, usePercent: false };
+
+  return { supported: false, usePercent: true };
+}
+
 function computeUnsignedChamfer(bin, N, targetVal) {
   const INF = 1e6;
   const d = new Float32Array(N * N);
-  for (let i = 0; i < N * N; i += 1) {
-    d[i] = bin[i] === targetVal ? INF : 0;
-  }
+  for (let i = 0; i < N * N; i += 1) d[i] = bin[i] === targetVal ? INF : 0;
 
   for (let y = 1; y < N - 1; y += 1) {
     const row = y * N;
@@ -327,9 +729,22 @@ function sampleSDFGrid(sdf, lx, ly) {
 }
 
 function buildSlotRuntime(slotDef) {
-  const fontCSS = `${slotDef.fontWeight} ${slotDef.fontSize}px ${slotDef.fontFamily}`;
+  const wdthInfo = detectWidthAxisSupport(slotDef);
 
-  const renderMask = (strokeW) => {
+  const probe = document.createElement('canvas');
+  probe.width = 64;
+  probe.height = 64;
+  const pCtx = probe.getContext('2d');
+  applyVariableFont(pCtx, slotDef, slotDef.baseWght, 100, wdthInfo.usePercent);
+  const mChar = pCtx.measureText(slotDef.char);
+  const mCap = pCtx.measureText('H');
+  const mX = pCtx.measureText('x');
+  const mDesc = pCtx.measureText('pg');
+  const asc = mChar.actualBoundingBoxAscent || slotDef.fontSize * 0.72;
+  const desc = mChar.actualBoundingBoxDescent || slotDef.fontSize * 0.12;
+  const baselineOffset = (asc - desc) / 2;
+
+  const bakeVariant = (wght, wdthPct) => {
     const c = document.createElement('canvas');
     c.width = MASK_N;
     c.height = MASK_N;
@@ -337,27 +752,11 @@ function buildSlotRuntime(slotDef) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, MASK_N, MASK_N);
 
-    ctx.font = fontCSS;
+    applyVariableFont(ctx, slotDef, wght, wdthPct, wdthInfo.usePercent);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-
-    const mChar = ctx.measureText(slotDef.char);
-    const mCap = ctx.measureText('H');
-    const mX = ctx.measureText('x');
-    const mDesc = ctx.measureText('pg');
-
-    const asc = mChar.actualBoundingBoxAscent || slotDef.fontSize * 0.72;
-    const desc = mChar.actualBoundingBoxDescent || slotDef.fontSize * 0.12;
-    const baselineOffset = (asc - desc) / 2;
-
     ctx.fillStyle = '#FFF';
     ctx.fillText(slotDef.char, HALF_N, HALF_N + baselineOffset);
-    if (strokeW > 0) {
-      ctx.strokeStyle = '#FFF';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = strokeW;
-      ctx.strokeText(slotDef.char, HALF_N, HALF_N + baselineOffset);
-    }
 
     const data = ctx.getImageData(0, 0, MASK_N, MASK_N).data;
     const bin = new Uint8Array(MASK_N * MASK_N);
@@ -380,33 +779,38 @@ function buildSlotRuntime(slotDef) {
 
     return {
       sdf: computeSignedDistanceField(bin, MASK_N),
-      baselineOffset,
       bbox: {
         minX: minX - HALF_N,
         maxX: maxX - HALF_N,
         minY: minY - HALF_N,
         maxY: maxY - HALF_N
-      },
-      metrics: {
-        baselineY: baselineOffset,
-        capY: baselineOffset - (mCap.actualBoundingBoxAscent || slotDef.fontSize * 0.72),
-        xY: baselineOffset - (mX.actualBoundingBoxAscent || slotDef.fontSize * 0.50),
-        descY: baselineOffset + (mDesc.actualBoundingBoxDescent || slotDef.fontSize * 0.22)
       }
     };
   };
 
-  const reg = renderMask(0);
-  const bld = renderMask(slotDef.strokeBoost);
+  const vReg = bakeVariant(slotDef.baseWght, 100);
+  const vBold = bakeVariant(slotDef.boldWght, 100);
+  const vExt = wdthInfo.supported ? bakeVariant(slotDef.baseWght, slotDef.extWdth) : null;
+  const vBoldExt = wdthInfo.supported ? bakeVariant(slotDef.boldWght, slotDef.extWdth) : null;
 
   return {
     ...slotDef,
-    fontCSS,
-    sdfReg: reg.sdf,
-    sdfBold: bld.sdf,
-    baselineOffset: reg.baselineOffset,
-    bbox: reg.bbox,
-    metrics: reg.metrics,
+    wdthSupported: wdthInfo.supported,
+    usePercentStretch: wdthInfo.usePercent,
+    sdfReg: vReg.sdf,
+    sdfBold: vBold.sdf,
+    sdfExt: vExt ? vExt.sdf : vReg.sdf,
+    sdfBoldExt: vBoldExt ? vBoldExt.sdf : vBold.sdf,
+    bbox: vReg.bbox,
+    bboxExt: vExt ? vExt.bbox : vReg.bbox,
+    bboxBold: vBold.bbox,
+    baselineOffset,
+    metrics: {
+      baselineY: baselineOffset,
+      capY: baselineOffset - (mCap.actualBoundingBoxAscent || slotDef.fontSize * 0.72),
+      xY: baselineOffset - (mX.actualBoundingBoxAscent || slotDef.fontSize * 0.50),
+      descY: baselineOffset + (mDesc.actualBoundingBoxDescent || slotDef.fontSize * 0.22)
+    },
     curX: slotDef.baseX,
     curY: slotDef.baseY
   };
@@ -426,7 +830,7 @@ function snapInsideSlot(slot, rx, ry, useBoldForNav) {
   for (let y = Math.floor(minY) + 4; y <= Math.ceil(maxY) - 4; y += 3) {
     for (let x = Math.floor(minX) + 4; x <= Math.ceil(maxX) - 4; x += 3) {
       const d = sampleSDFGrid(sdf, x, y);
-      if (d >= BALL_R + 2.2) {
+      if (d >= BALL_R + 2.0) {
         const dist = Math.hypot(x - tx, y - ty);
         if (dist < bestScore) {
           bestScore = dist;
@@ -438,28 +842,26 @@ function snapInsideSlot(slot, rx, ry, useBoldForNav) {
   return best;
 }
 
-/**
- * Umiestni okrové bonusové body DOSTATOČNE ĎALEKO mimo normálneho obrysu (min. 16 px mimo
- * normálneho písmena aj mimo Bold Boostu), ale stále pohodlne vnútri pri Extended (1.44×).
- */
-function findOchreOrbOutsideSlot(slot, avoidPoints) {
-  const { minX, maxX, minY, maxY } = slot.bbox;
+function findVariableBonusOrbs(slot, avoidPoints) {
+  const useExtMode = slot.wdthSupported;
+  const targetSDF = useExtMode ? slot.sdfExt : slot.sdfBold;
+  const targetBBox = useExtMode ? slot.bboxExt : slot.bboxBold;
+  const minOutsideReg = useExtMode ? -12.0 : -4.5;
+
   const candidates = [];
-
-  for (let y = Math.floor(minY) + 14; y <= Math.ceil(maxY) - 14; y += 5) {
-    for (let x = Math.floor(minX * EXT_MAX) + 6; x <= Math.ceil(maxX * EXT_MAX) - 6; x += 5) {
+  for (let y = Math.floor(targetBBox.minY) + 10; y <= Math.ceil(targetBBox.maxY) - 10; y += 4) {
+    for (let x = Math.floor(targetBBox.minX) + 6; x <= Math.ceil(targetBBox.maxX) - 6; x += 4) {
       const dReg = sampleSDFGrid(slot.sdfReg, x, y);
-      const dBold = sampleSDFGrid(slot.sdfBold, x, y);
-      // Musí byť ďaleko mimo normálneho rezu (-16 px) aj mimo Bold Boostu (-7 px)
-      if (dReg > -16.0 || dBold > -7.0) continue;
-
-      // Pri plnom Extended musí gulička pohodlne vojsť do tohto bodu
-      const dExt = sampleSDFGrid(slot.sdfReg, x / EXT_MAX, y);
-      if (dExt >= BALL_R + 1.4) {
-        const tooClose = avoidPoints.some((p) => Math.hypot(p.lx - x, p.ly - y) < 55);
+      if (dReg > minOutsideReg) continue;
+      if (useExtMode) {
+        const dBold = sampleSDFGrid(slot.sdfBold, x, y);
+        if (dBold > -5.0) continue;
+      }
+      const dTarget = sampleSDFGrid(targetSDF, x, y);
+      if (dTarget >= BALL_R + 1.2) {
+        const tooClose = avoidPoints.some((p) => Math.hypot(p.lx - x, p.ly - y) < 48);
         if (!tooClose) {
-          // Preferujeme body čo najďalej od normálneho obrysu (-dReg) s dostatočným priestorom v Extended
-          candidates.push({ lx: x, ly: y, score: -dReg * 1.4 + dExt });
+          candidates.push({ lx: x, ly: y, score: -dReg * 1.5 + dTarget });
         }
       }
     }
@@ -469,12 +871,18 @@ function findOchreOrbOutsideSlot(slot, avoidPoints) {
   candidates.sort((a, b) => b.score - a.score);
   const picked = [candidates[0]];
   for (let i = 1; i < candidates.length && picked.length < 2; i += 1) {
-    // Druhý bonus ideálne na opačnej strane znaku alebo aspoň 120 px ďaleko
-    if (Math.hypot(candidates[i].lx - picked[0].lx, candidates[i].ly - picked[0].ly) > 120) {
+    if (Math.hypot(candidates[i].lx - picked[0].lx, candidates[i].ly - picked[0].ly) > 95) {
       picked.push(candidates[i]);
     }
   }
-  return picked;
+  return picked.map((p, i) => ({
+    id: `och-${i}`,
+    slotIdx: 0,
+    lx: p.lx,
+    ly: p.ly,
+    requires: useExtMode ? 'extended' : 'bold',
+    taken: false
+  }));
 }
 
 function findHazardsInSlot(slot, count, avoidPoints, useBold) {
@@ -482,11 +890,11 @@ function findHazardsInSlot(slot, count, avoidPoints, useBold) {
   const sdf = useBold ? slot.sdfBold : slot.sdfReg;
   const { minX, maxX, minY, maxY } = slot.bbox;
   const cands = [];
-  for (let y = Math.floor(minY) + 14; y <= Math.ceil(maxY) - 14; y += 8) {
-    for (let x = Math.floor(minX) + 14; x <= Math.ceil(maxX) - 14; x += 8) {
+  for (let y = Math.floor(minY) + 14; y <= Math.ceil(maxY) - 14; y += 7) {
+    for (let x = Math.floor(minX) + 14; x <= Math.ceil(maxX) - 14; x += 7) {
       const d = sampleSDFGrid(sdf, x, y);
-      if (d >= BALL_R + 5.5) {
-        const safeDist = avoidPoints.every((p) => Math.hypot(p.lx - x, p.ly - y) > 58);
+      if (d >= BALL_R + 5.0) {
+        const safeDist = avoidPoints.every((p) => Math.hypot(p.lx - x, p.ly - y) > 56);
         if (safeDist) cands.push({ lx: x, ly: y, d });
       }
     }
@@ -500,17 +908,14 @@ function findHazardsInSlot(slot, count, avoidPoints, useBold) {
   return out;
 }
 
-// ===========================================================================
-// ASYNCHRÓNNE NAČÍTANIE LEVELU (GARANTOVANÝ FONT PRED SDF)
-// ===========================================================================
-
-function getLevel() {
-  return LEVELS[state.levelIdx];
-}
-
 function showToast(text, duration = 2.4) {
   state.toast = text;
   state.toastTimer = duration;
+}
+
+function startNewCampaign() {
+  state.campaign = buildRandomCampaign();
+  loadLevel(0, true);
 }
 
 async function loadLevel(idx, resetScore = false) {
@@ -527,7 +932,6 @@ async function loadLevel(idx, resetScore = false) {
   renderUI();
   resizeCanvas();
 
-  // POČKÁME na reálne stiahnutie všetkých fontov levelu -> až potom pečieme SDF masky!
   await ensureLevelFontsLoaded(lvl);
   if (myToken !== loadToken || !rootEl) return;
 
@@ -536,7 +940,7 @@ async function loadLevel(idx, resetScore = false) {
   state.omega = 0;
   state.zoomCur = lvl.zoom;
   state.zoomTarget = lvl.zoom;
-  state.extFactor = 1.0;
+  state.extAmount = 0.0;
   state.boldAmount = 0.0;
   state.boldEnergy = 100;
   state.kernEm = 0;
@@ -565,7 +969,9 @@ async function loadLevel(idx, resetScore = false) {
     ownerIdx: lvl.spawnAnchor.slot,
     invuln: 0,
     safeX: bx,
-    safeY: by
+    safeY: by,
+    spinAngle: 0,
+    spinOmega: 0
   };
 
   state.redOrbs = lvl.anatomyTargets.map((t) => {
@@ -582,15 +988,9 @@ async function loadLevel(idx, resetScore = false) {
     };
   });
 
-  state.ochreOrbs = [];
-  if (lvl.abilities.extended) {
-    const primarySlot = state.slots[0];
-    const avoid = [sp, ...state.redOrbs.filter((r) => r.slotIdx === 0)];
-    const found = findOchreOrbOutsideSlot(primarySlot, avoid);
-    found.forEach((p, i) => {
-      state.ochreOrbs.push({ id: `och-${i}`, slotIdx: 0, lx: p.lx, ly: p.ly, taken: false });
-    });
-  }
+  const primarySlot = state.slots[0];
+  const avoid0 = [sp, ...state.redOrbs.filter((r) => r.slotIdx === 0)];
+  state.ochreOrbs = findVariableBonusOrbs(primarySlot, avoid0);
 
   state.hazards = [];
   if (lvl.hazardCount > 0) {
@@ -609,13 +1009,9 @@ async function loadLevel(idx, resetScore = false) {
     });
   }
 
-  updateHudReadouts();
-  renderSidePanel();
+  renderUI();
+  resizeCanvas();
 }
-
-// ===========================================================================
-// KERNING (Alt + ←/→) A LEADING (Alt + ↑/↓) S 10-SEKUNDOVÝM ODPOČTOM
-// ===========================================================================
 
 function adjustKerning(deltaEm) {
   const lvl = getLevel();
@@ -655,7 +1051,7 @@ function updateSlotPositions(dt) {
     }
   }
 
-  const lerpRate = Math.min(1, dt * 9);
+  const lerpRate = Math.min(1, dt * 8.5);
   state.slots.forEach((sl, idx) => {
     let targetX = sl.baseX;
     let targetY = sl.baseY;
@@ -685,21 +1081,28 @@ function updateSlotPositions(dt) {
   }
 }
 
-// ===========================================================================
-// FYZIKA GULIČKY S OBOJSTRANNÝM SDF (100 % ZOSÚLADENÉ S VEKTOROVÝM FONTOM)
-// ===========================================================================
-
-function sampleWorldSDF(wx, wy, customBold = state.boldAmount, customExt = state.extFactor) {
+function sampleWorldSDF(wx, wy, bAmt = state.boldAmount, eAmt = state.extAmount) {
   let bestD = -1e6;
   let bestIdx = state.ball.ownerIdx;
 
   for (let i = 0; i < state.slots.length; i += 1) {
     const sl = state.slots[i];
-    const lx = (wx - sl.curX) / customExt;
+    const lx = wx - sl.curX;
     const ly = wy - sl.curY;
-    const dReg = sampleSDFGrid(sl.sdfReg, lx, ly);
-    const dBold = sampleSDFGrid(sl.sdfBold, lx, ly);
-    const d = dReg + (dBold - dReg) * customBold;
+    const d00 = sampleSDFGrid(sl.sdfReg, lx, ly);
+    const d10 = sampleSDFGrid(sl.sdfBold, lx, ly);
+
+    let d;
+    if (sl.wdthSupported && eAmt > 0.001) {
+      const d01 = sampleSDFGrid(sl.sdfExt, lx, ly);
+      const d11 = sampleSDFGrid(sl.sdfBoldExt, lx, ly);
+      const top = d00 + (d10 - d00) * bAmt;
+      const bot = d01 + (d11 - d01) * bAmt;
+      d = top + (bot - top) * eAmt;
+    } else {
+      d = d00 + (d10 - d00) * bAmt;
+    }
+
     if (d > bestD) {
       bestD = d;
       bestIdx = i;
@@ -710,8 +1113,7 @@ function sampleWorldSDF(wx, wy, customBold = state.boldAmount, customExt = state
 
 function stepPhysics(dt) {
   const lvl = getLevel();
-
-  state.zoomCur += (state.zoomTarget - state.zoomCur) * Math.min(1, dt * 4.2);
+  state.zoomCur += (state.zoomTarget - state.zoomCur) * Math.min(1, dt * 4.0);
   if (state.toastTimer > 0) state.toastTimer = Math.max(0, state.toastTimer - dt);
 
   if (state.phase !== 'playing' || state.slots.length === 0) return;
@@ -719,33 +1121,34 @@ function stepPhysics(dt) {
   state.elapsed += dt;
   updateSlotPositions(dt);
 
-  const targetOmega = (keys.right ? 2.15 : 0) + (keys.left ? -2.15 : 0);
-  state.omega += (targetOmega - state.omega) * Math.min(1, dt * 11);
+  const targetOmega = (keys.right ? 1.68 : 0) + (keys.left ? -1.68 : 0);
+  state.omega += (targetOmega - state.omega) * Math.min(1, dt * 8.5);
   state.theta += state.omega * dt;
 
-  // Extended [E] s invariantným spriahnutím polohy guličky
-  const prevExt = state.extFactor;
-  const wantExt = lvl.abilities.extended && keys.extended;
-  const targetExt = wantExt ? EXT_MAX : 1.0;
-  state.extFactor += (targetExt - state.extFactor) * Math.min(1, dt * 10);
-  if (Math.abs(state.extFactor - prevExt) > 1e-6) {
+  const hasAnyWdth = state.slots.some((s) => s.wdthSupported);
+  const wantExt = hasAnyWdth && lvl.abilities.extended && keys.extended;
+  const targetExt = wantExt ? 1.0 : 0.0;
+  const prevExt = state.extAmount;
+  state.extAmount += (targetExt - state.extAmount) * Math.min(1, dt * 7.5);
+  if (Math.abs(state.extAmount - prevExt) > 1e-5) {
     const owner = state.slots[state.ball.ownerIdx];
-    if (owner) {
-      const ratio = state.extFactor / prevExt;
+    if (owner && owner.wdthSupported) {
+      const wPrev = 1 + ((owner.extWdth - 100) / 100) * prevExt;
+      const wNext = 1 + ((owner.extWdth - 100) / 100) * state.extAmount;
+      const ratio = wNext / wPrev;
       state.ball.x = owner.curX + (state.ball.x - owner.curX) * ratio;
       state.ball.safeX = owner.curX + (state.ball.safeX - owner.curX) * ratio;
     }
   }
 
-  // Bold Boost [SPACE]
   const wantBold = lvl.abilities.bold && keys.bold && state.boldEnergy > 2;
   if (wantBold) {
-    state.boldAmount += (1 - state.boldAmount) * Math.min(1, dt * 12);
-    state.boldEnergy = Math.max(0, state.boldEnergy - dt * 28);
+    state.boldAmount += (1 - state.boldAmount) * Math.min(1, dt * 9.0);
+    state.boldEnergy = Math.max(0, state.boldEnergy - dt * 24);
   } else {
-    const nextBold = state.boldAmount + (0 - state.boldAmount) * Math.min(1, dt * 10);
-    const dAtNext = sampleWorldSDF(state.ball.x, state.ball.y, nextBold, state.extFactor).d;
-    if (dAtNext >= BALL_R - 0.6 || nextBold >= state.boldAmount) {
+    const nextBold = state.boldAmount + (0 - state.boldAmount) * Math.min(1, dt * 8.0);
+    const dAtNext = sampleWorldSDF(state.ball.x, state.ball.y, nextBold, state.extAmount).d;
+    if (dAtNext >= BALL_R - 0.5 || nextBold >= state.boldAmount) {
       state.boldAmount = nextBold;
     } else {
       state.boldAmount = Math.max(nextBold, state.boldAmount - dt * 0.35);
@@ -756,25 +1159,26 @@ function stepPhysics(dt) {
   const b = state.ball;
   if (b.invuln > 0) b.invuln = Math.max(0, b.invuln - dt);
 
-  const G = 450;
+  const G = 420;
   const gx = Math.sin(state.theta) * G;
   const gy = Math.cos(state.theta) * G;
 
   const substeps = 8;
   const h = dt / substeps;
+  let touchedWall = false;
 
   for (let s = 0; s < substeps; s += 1) {
     b.vx += gx * h;
     b.vy += gy * h;
 
-    const damp = Math.pow(0.984, h * 60);
+    const damp = Math.pow(0.985, h * 60);
     b.vx *= damp;
     b.vy *= damp;
 
     const spd = Math.hypot(b.vx, b.vy);
-    if (spd > 250) {
-      b.vx = (b.vx / spd) * 250;
-      b.vy = (b.vy / spd) * 250;
+    if (spd > 235) {
+      b.vx = (b.vx / spd) * 235;
+      b.vy = (b.vy / spd) * 235;
     }
 
     b.x += b.vx * h;
@@ -798,6 +1202,13 @@ function stepPhysics(dt) {
         b.y += ny * Math.min(pen * 0.78, 2.4);
 
         if (iter === 0) {
+          touchedWall = true;
+          const tx = -ny;
+          const ty = nx;
+          const vt = b.vx * tx + b.vy * ty;
+          const targetSpin = vt / BALL_R;
+          b.spinOmega += (targetSpin - b.spinOmega) * 0.45;
+
           const vn = b.vx * nx + b.vy * ny;
           if (vn < 0) {
             b.vx -= (1 + 0.12) * vn * nx;
@@ -823,6 +1234,11 @@ function stepPhysics(dt) {
     }
   }
 
+  if (!touchedWall) {
+    b.spinOmega *= Math.pow(0.985, dt * 60);
+  }
+  b.spinAngle += b.spinOmega * dt;
+
   // 1. Zber červených anatomických uzlov
   const unlockedBefore = canDiagnose();
   const takenBefore = state.redOrbs.filter((o) => o.taken).length;
@@ -830,7 +1246,8 @@ function stepPhysics(dt) {
     if (orb.revealTimer > 0) orb.revealTimer = Math.max(0, orb.revealTimer - dt);
     if (orb.taken) return;
     const sl = state.slots[orb.slotIdx];
-    const ox = sl.curX + orb.lx * state.extFactor;
+    const wScale = sl.wdthSupported ? 1 + ((sl.extWdth - 100) / 100) * state.extAmount : 1;
+    const ox = sl.curX + orb.lx * wScale;
     const oy = sl.curY + orb.ly;
     if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 7.5) {
       orb.taken = true;
@@ -851,34 +1268,37 @@ function stepPhysics(dt) {
     renderSidePanel();
   }
 
-  // 2. Zber okrových bonusových guličiek (vyžaduje reálne Extended priblíženie!)
+  // 2. Zber okrových bonusových guličiek
   state.ochreOrbs.forEach((orb) => {
     if (orb.taken) return;
-    if (state.extFactor < 1.18) return; // Bez Extended nikdy nezoberieš
+    if (orb.requires === 'extended' && state.extAmount < 0.55) return;
+    if (orb.requires === 'bold' && state.boldAmount < 0.55) return;
     const sl = state.slots[orb.slotIdx];
     const ox = sl.curX + orb.lx;
     const oy = sl.curY + orb.ly;
-    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 5.0) {
+    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 5.5) {
       orb.taken = true;
       state.score += 200;
-      showToast('BONUS EXTENDED ZACHYTENÝ! (+200 b)', 2.4);
+      const modeName = orb.requires === 'extended' ? 'VARIABLE EXTENDED' : 'VARIABLE BOLD';
+      showToast(`BONUS ${modeName} ZACHYTENÝ! (+200 b)`, 2.4);
       updateHudReadouts();
     }
   });
 
-  // 3. Kolízia s rizikovými čiernymi guličkami
+  // 3. Rizikové čierne guličky
   if (b.invuln <= 0) {
     const speed = Math.hypot(b.vx, b.vy);
     state.hazards.forEach((hz) => {
       const sl = state.slots[hz.slotIdx];
-      const hx = sl.curX + hz.lx * state.extFactor;
+      const wScale = sl.wdthSupported ? 1 + ((sl.extWdth - 100) / 100) * state.extAmount : 1;
+      const hx = sl.curX + hz.lx * wScale;
       const hy = sl.curY + hz.ly;
       const dist = Math.hypot(b.x - hx, b.y - hy);
       if (dist < BALL_R + 7.5 && speed > 95) {
         const nx = (b.x - hx) / (dist || 1);
         const ny = (b.y - hy) / (dist || 1);
-        b.vx = nx * 165;
-        b.vy = ny * 165;
+        b.vx = nx * 155;
+        b.vy = ny * 155;
         state.score = Math.max(0, state.score - 40);
         b.invuln = 1.4;
         showToast('RIZIKOVÝ NÁRAZ! SPOMAĽ V ZÁKRUTE (−40 b)', 2.0);
@@ -887,10 +1307,6 @@ function stepPhysics(dt) {
     });
   }
 }
-
-// ===========================================================================
-// VEKTOROVÉ VYKRESĽOVANIE (HiDPI, MAKRO-FRAGMENT)
-// ===========================================================================
 
 function resizeCanvas() {
   const canvas = rootEl?.querySelector('#glyph-roll-canvas');
@@ -910,18 +1326,19 @@ function drawFrame() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const W = canvas.width / dpr;
   const H = canvas.height / dpr;
+  const pal = PALETTES[state.paletteKey] || PALETTES.calm;
 
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  ctx.fillStyle = '#181817';
+  ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, W, H);
 
   if (state.phase === 'loading' || state.slots.length === 0) {
-    ctx.fillStyle = 'rgba(243, 241, 236, 0.72)';
+    ctx.fillStyle = 'rgba(216, 212, 202, 0.72)';
     ctx.font = '600 12px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('NAČÍTAVAM VEKTOROVÉ METRIKY PÍSMA…', W / 2, H / 2);
+    ctx.fillText('NAČÍTAVAM VARIABILNÉ PÍSMO A VEKTOROVÉ METRIKY…', W / 2, H / 2);
     ctx.restore();
     return;
   }
@@ -931,10 +1348,9 @@ function drawFrame() {
   const isRevealed = state.phase === 'won' || state.phase === 'all_won';
   const camY = H * (isRevealed ? 0.50 : 0.52);
 
-  // Stredová zvislá os X
   ctx.save();
-  ctx.strokeStyle = 'rgba(243, 241, 236, 0.07)';
-  ctx.setLineDash([4, 5]);
+  ctx.strokeStyle = pal.axisCenter;
+  ctx.setLineDash([4, 6]);
   ctx.beginPath();
   ctx.moveTo(camX, 0);
   ctx.lineTo(camX, H);
@@ -969,34 +1385,34 @@ function drawFrame() {
 
     ctx.save();
     ctx.lineWidth = 1 / zoom;
-    ctx.font = `500 ${Math.max(4, 10 / zoom)}px "IBM Plex Mono", monospace`;
+    ctx.font = `500 ${Math.max(4, 9.5 / zoom)}px "IBM Plex Mono", monospace`;
 
-    ctx.strokeStyle = 'rgba(243, 241, 236, 0.16)';
+    ctx.strokeStyle = pal.guideCap;
     ctx.setLineDash([4 / zoom, 4 / zoom]);
     ctx.beginPath();
     ctx.moveTo(xLeft, sl.curY + m.capY);
     ctx.lineTo(xRight, sl.curY + m.capY);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(209, 50, 35, 0.48)';
+    ctx.strokeStyle = pal.guideX;
     ctx.beginPath();
     ctx.moveTo(xLeft, sl.curY + m.xY);
     ctx.lineTo(xRight, sl.curY + m.xY);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(209, 50, 35, 0.72)';
+    ctx.fillStyle = pal.guideX;
     ctx.fillText('X-HEIGHT', -170, sl.curY + m.xY - 4 / zoom);
 
     ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(243, 241, 236, 0.30)';
+    ctx.strokeStyle = pal.guideBase;
     ctx.beginPath();
     ctx.moveTo(xLeft, sl.curY + m.baselineY);
     ctx.lineTo(xRight, sl.curY + m.baselineY);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(243, 241, 236, 0.42)';
+    ctx.fillStyle = pal.guideBase;
     ctx.fillText('BASELINE', -170, sl.curY + m.baselineY + 11 / zoom);
 
     ctx.setLineDash([3 / zoom, 5 / zoom]);
-    ctx.strokeStyle = 'rgba(243, 241, 236, 0.12)';
+    ctx.strokeStyle = pal.guideCap;
     ctx.beginPath();
     ctx.moveTo(xLeft, sl.curY + m.descY);
     ctx.lineTo(xRight, sl.curY + m.descY);
@@ -1004,46 +1420,41 @@ function drawFrame() {
     ctx.restore();
   });
 
-  // 2. VEKTOROVÝ RENDER REÁLNYCH PÍSMEN (#F3F1EC)
+  // 2. Čistý vektorový render autentického variabilného fontu (pravé osi wght a wdth)
   state.slots.forEach((sl) => {
+    const curWght = sl.baseWght + (sl.boldWght - sl.baseWght) * state.boldAmount;
+    const curWdth = sl.wdthSupported ? 100 + (sl.extWdth - 100) * state.extAmount : 100;
+
     ctx.save();
     ctx.translate(sl.curX, sl.curY);
-    ctx.scale(state.extFactor, 1);
-    ctx.font = sl.fontCSS;
+    applyVariableFont(ctx, sl, curWght, curWdth, sl.usePercentStretch);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#F3F1EC';
+    ctx.fillStyle = pal.glyph;
     ctx.fillText(sl.char, 0, sl.baselineOffset);
-
-    if (state.boldAmount > 0.03) {
-      ctx.strokeStyle = '#F3F1EC';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = sl.strokeBoost * state.boldAmount;
-      ctx.strokeText(sl.char, 0, sl.baselineOffset);
-    }
     ctx.restore();
   });
 
   const now = performance.now() * 0.004;
 
-  // 3. Okrové bonusové guličky (ďaleko mimo normálneho obrysu — dosiahnuteľné len cez Extended)
+  // 3. Okrové bonusové guličky
   state.ochreOrbs.forEach((orb) => {
     if (orb.taken) return;
     const sl = state.slots[orb.slotIdx];
     const ox = sl.curX + orb.lx;
     const oy = sl.curY + orb.ly;
-    const pulse = 1 + Math.sin(now * 1.3) * 0.14;
+    const pulse = 1 + Math.sin(now * 1.2) * 0.12;
 
     ctx.save();
     ctx.beginPath();
     ctx.arc(ox, oy, 7.0 * pulse, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(217, 155, 38, 0.78)';
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = pal.accentOchre;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(ox, oy, 3.8, 0, Math.PI * 2);
-    ctx.fillStyle = '#D99B26';
+    ctx.arc(ox, oy, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = pal.accentOchre;
     ctx.fill();
     ctx.restore();
   });
@@ -1051,21 +1462,22 @@ function drawFrame() {
   // 4. Červené povinné anatomické uzly
   state.redOrbs.forEach((orb) => {
     const sl = state.slots[orb.slotIdx];
-    const ox = sl.curX + orb.lx * state.extFactor;
+    const wScale = sl.wdthSupported ? 1 + ((sl.extWdth - 100) / 100) * state.extAmount : 1;
+    const ox = sl.curX + orb.lx * wScale;
     const oy = sl.curY + orb.ly;
 
     if (!orb.taken) {
-      const pulse = 1 + Math.sin(now * 1.6) * 0.12;
+      const pulse = 1 + Math.sin(now * 1.5) * 0.10;
       ctx.save();
       ctx.beginPath();
       ctx.arc(ox, oy, 7.4 * pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = '#D13223';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = pal.accentRed;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(ox, oy, 3.8, 0, Math.PI * 2);
-      ctx.fillStyle = '#D13223';
+      ctx.arc(ox, oy, 3.7, 0, Math.PI * 2);
+      ctx.fillStyle = pal.accentRed;
       ctx.fill();
       ctx.restore();
     } else if (orb.revealTimer > 0 || isRevealed) {
@@ -1076,12 +1488,12 @@ function drawFrame() {
       ctx.font = `600 ${fs}px "IBM Plex Mono", monospace`;
       const tw = ctx.measureText(orb.label).width;
       const pad = 5 / zoom;
-      ctx.fillStyle = '#181817';
+      ctx.fillStyle = '#242321';
       ctx.fillRect(-tw / 2 - pad, -fs - pad * 2.2, tw + pad * 2, fs + pad * 1.4);
-      ctx.strokeStyle = '#1E6B47';
+      ctx.strokeStyle = '#3B8A63';
       ctx.lineWidth = 1 / zoom;
       ctx.strokeRect(-tw / 2 - pad, -fs - pad * 2.2, tw + pad * 2, fs + pad * 1.4);
-      ctx.fillStyle = '#F3F1EC';
+      ctx.fillStyle = '#DFDBD2';
       ctx.textAlign = 'center';
       ctx.fillText(orb.label, 0, -pad * 1.3);
       ctx.restore();
@@ -1091,60 +1503,86 @@ function drawFrame() {
   // 5. Rizikové čierne guličky
   state.hazards.forEach((hz) => {
     const sl = state.slots[hz.slotIdx];
-    const hx = sl.curX + hz.lx * state.extFactor;
+    const wScale = sl.wdthSupported ? 1 + ((sl.extWdth - 100) / 100) * state.extAmount : 1;
+    const hx = sl.curX + hz.lx * wScale;
     const hy = sl.curY + hz.ly;
 
     ctx.save();
     ctx.beginPath();
     ctx.arc(hx, hy, 7.0, 0, Math.PI * 2);
-    ctx.fillStyle = '#181817';
+    ctx.fillStyle = pal.bg;
     ctx.fill();
-    ctx.strokeStyle = '#D13223';
-    ctx.lineWidth = 1.3;
-    ctx.setLineDash([2.5, 2]);
+    ctx.strokeStyle = pal.accentRed;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([2.4, 2]);
     ctx.stroke();
 
     ctx.setLineDash([]);
-    ctx.strokeStyle = '#D13223';
+    ctx.strokeStyle = pal.accentRed;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(hx - 2.6, hy - 2.6);
-    ctx.lineTo(hx + 2.6, hy + 2.6);
-    ctx.moveTo(hx + 2.6, hy - 2.6);
-    ctx.lineTo(hx - 2.6, hy + 2.6);
+    ctx.moveTo(hx - 2.5, hy - 2.5);
+    ctx.lineTo(hx + 2.5, hy + 2.5);
+    ctx.moveTo(hx + 2.5, hy - 2.5);
+    ctx.lineTo(hx - 2.5, hy + 2.5);
     ctx.stroke();
     ctx.restore();
   });
 
-  // 6. Hráčova čierna gulička (vždy striktne vnútri bieleho znaku)
+  // 6. Otočné koliesko (knob) s červenou bodkou pri obvode
   ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(b.spinAngle);
+
   if (b.invuln > 0) {
     ctx.beginPath();
-    ctx.arc(b.x, b.y, BALL_R + 3.0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(209, 50, 35, 0.65)';
-    ctx.lineWidth = 1.2;
+    ctx.arc(0, 0, BALL_R + 2.6, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(200, 59, 43, 0.60)';
+    ctx.lineWidth = 1.0;
     ctx.stroke();
   }
+
   ctx.beginPath();
-  ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
-  ctx.fillStyle = '#181817';
+  ctx.arc(0, 0, BALL_R, 0, Math.PI * 2);
+  ctx.fillStyle = pal.wheelBody;
   ctx.fill();
+
   ctx.beginPath();
-  ctx.arc(b.x, b.y, 1.9, 0, Math.PI * 2);
-  ctx.fillStyle = state.boldAmount > 0.25 ? '#D13223' : (state.extFactor > 1.06 ? '#D99B26' : '#F3F1EC');
+  ctx.arc(0, 0, BALL_R - 0.55, 0, Math.PI * 2);
+  ctx.strokeStyle = state.extAmount > 0.25 ? pal.accentOchre : pal.wheelRim;
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 1.1, 0, Math.PI * 2);
+  ctx.fillStyle = pal.wheelHub;
   ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(1.5, 0);
+  ctx.lineTo(BALL_R - 2.4, 0);
+  ctx.strokeStyle = 'rgba(184, 179, 168, 0.35)';
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(BALL_R * 0.58, 0, 1.75, 0, Math.PI * 2);
+  ctx.fillStyle = pal.accentRed;
+  ctx.fill();
+
   ctx.restore();
 
   ctx.restore(); // koniec transformácie kamery
 
-  // 7. Smerový kompas k najbližšiemu neobjavenému červenému bodu mimo záberu
+  // 7. Smerový kompas
   if (state.phase === 'playing') {
     let nearest = null;
     let minDist = 1e9;
     state.redOrbs.forEach((orb) => {
       if (orb.taken) return;
       const sl = state.slots[orb.slotIdx];
-      const wx = sl.curX + orb.lx * state.extFactor;
+      const wScale = sl.wdthSupported ? 1 + ((sl.extWdth - 100) / 100) * state.extAmount : 1;
+      const wx = sl.curX + orb.lx * wScale;
       const wy = sl.curY + orb.ly;
       const d = Math.hypot(wx - b.x, wy - b.y);
       if (d < minDist) {
@@ -1170,11 +1608,11 @@ function drawFrame() {
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(ang);
-        ctx.fillStyle = '#D13223';
+        ctx.fillStyle = pal.accentRed;
         ctx.beginPath();
-        ctx.moveTo(8, 0);
-        ctx.lineTo(-5, -5);
-        ctx.lineTo(-5, 5);
+        ctx.moveTo(7, 0);
+        ctx.lineTo(-5, -4.5);
+        ctx.lineTo(-5, 4.5);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
@@ -1182,19 +1620,23 @@ function drawFrame() {
     }
   }
 
-  // 8. In-canvas HUD (čisté odsadenie od spodnej ovládacej lišty)
+  // 8. In-canvas HUD
   ctx.save();
   ctx.font = '600 11px "IBM Plex Mono", monospace';
   const deg = ((Math.round((state.theta * 180) / Math.PI) % 360) + 360) % 360;
+  const sl0 = state.slots[0];
+  const liveWght = Math.round(sl0.baseWght + (sl0.boldWght - sl0.baseWght) * state.boldAmount);
+  const liveWdth = sl0.wdthSupported ? Math.round(100 + (sl0.extWdth - 100) * state.extAmount) : null;
 
-  ctx.fillStyle = 'rgba(243, 241, 236, 0.78)';
-  ctx.fillText(`${lvl.chapter}  ·  ROTÁCIA ${String(deg).padStart(3, '0')}°`, 18, 26);
+  ctx.fillStyle = 'rgba(216, 212, 202, 0.74)';
+  const axisReadout = liveWdth ? `WGHT ${liveWght} · WDTH ${liveWdth}%` : `WGHT ${liveWght}`;
+  ctx.fillText(`${lvl.chapter}  ·  ${axisReadout}  ·  ${String(deg).padStart(3, '0')}°`, 18, 26);
 
   const listStartY = 48;
   state.redOrbs.forEach((orb, idx) => {
     const y = listStartY + idx * 18;
     const showName = orb.taken || lvl.anatomyBlind;
-    ctx.fillStyle = orb.taken ? '#5CC28F' : '#F3F1EC';
+    ctx.fillStyle = orb.taken ? '#6BC193' : 'rgba(216, 212, 202, 0.88)';
     const mark = orb.taken ? '✓' : '●';
     const txt = showName ? orb.label : `NEZNÁMY UZEL 0${idx + 1}`;
     ctx.fillText(`${mark} ${txt}`, 18, y);
@@ -1202,56 +1644,54 @@ function drawFrame() {
 
   const microY = listStartY + state.redOrbs.length * 18 + 18;
   if (lvl.abilities.kerning) {
-    ctx.fillStyle = state.kernEm < 0 ? '#D13223' : 'rgba(243, 241, 236, 0.85)';
+    ctx.fillStyle = state.kernEm < 0 ? pal.accentRed : 'rgba(216, 212, 202, 0.82)';
     ctx.fillText(`KERNING: ${state.kernEm} / 1000 EM`, 18, microY);
     if (state.kernTimer > 0) {
-      ctx.fillStyle = '#D13223';
+      ctx.fillStyle = pal.accentRed;
       ctx.fillText(`NÁVRAT O: ${state.kernTimer.toFixed(1)} s`, 18, microY + 18);
-      ctx.fillStyle = 'rgba(243, 241, 236, 0.18)';
+      ctx.fillStyle = 'rgba(216, 212, 202, 0.16)';
       ctx.fillRect(18, microY + 25, 140, 6);
-      ctx.fillStyle = '#D13223';
+      ctx.fillStyle = pal.accentRed;
       ctx.fillRect(18, microY + 25, Math.round(140 * (state.kernTimer / 10)), 6);
     }
   }
   if (lvl.abilities.leading) {
-    ctx.fillStyle = state.leadEm < 0 ? '#D13223' : 'rgba(243, 241, 236, 0.85)';
+    ctx.fillStyle = state.leadEm < 0 ? pal.accentRed : 'rgba(216, 212, 202, 0.82)';
     ctx.fillText(`PREKLAD (LEADING): ${state.leadEm > 0 ? '+' : ''}${state.leadEm}`, 18, microY);
     if (state.leadTimer > 0) {
-      ctx.fillStyle = '#D13223';
+      ctx.fillStyle = pal.accentRed;
       ctx.fillText(`NÁVRAT O: ${state.leadTimer.toFixed(1)} s`, 18, microY + 18);
-      ctx.fillStyle = 'rgba(243, 241, 236, 0.18)';
+      ctx.fillStyle = 'rgba(216, 212, 202, 0.16)';
       ctx.fillRect(18, microY + 25, 140, 6);
-      ctx.fillStyle = '#D13223';
+      ctx.fillStyle = pal.accentRed;
       ctx.fillRect(18, microY + 25, Math.round(140 * (state.leadTimer / 10)), 6);
     }
   }
 
-  // Spodné indikátory Bold / Extended bezpečne nad spodnou lištou (H - 82 / H - 72)
   let barX = 18;
   if (lvl.abilities.bold) {
-    ctx.fillStyle = 'rgba(243, 241, 236, 0.72)';
-    ctx.fillText('BOLD [SPACE]', barX, H - 78);
-    ctx.fillStyle = 'rgba(243, 241, 236, 0.16)';
-    ctx.fillRect(barX, H - 70, 118, 6);
-    ctx.fillStyle = state.boldAmount > 0.2 ? '#D13223' : '#F3F1EC';
-    ctx.fillRect(barX, H - 70, Math.round(1.18 * state.boldEnergy), 6);
-    barX += 138;
+    ctx.fillStyle = 'rgba(216, 212, 202, 0.72)';
+    ctx.fillText('BOLD WGHT [SPACE]', barX, H - 78);
+    ctx.fillStyle = 'rgba(216, 212, 202, 0.16)';
+    ctx.fillRect(barX, H - 70, 124, 6);
+    ctx.fillStyle = state.boldAmount > 0.2 ? pal.accentRed : '#B8B3A8';
+    ctx.fillRect(barX, H - 70, Math.round(1.24 * state.boldEnergy), 6);
+    barX += 144;
   }
-  if (lvl.abilities.extended) {
-    ctx.fillStyle = state.extFactor > 1.15 ? '#D99B26' : 'rgba(243, 241, 236, 0.72)';
-    ctx.fillText(`EXTENDED [E]: ${state.extFactor > 1.15 ? 'AKTÍVNE' : 'VYP'}`, barX, H - 68);
+  if (sl0.wdthSupported && lvl.abilities.extended) {
+    ctx.fillStyle = state.extAmount > 0.2 ? pal.accentOchre : 'rgba(216, 212, 202, 0.72)';
+    ctx.fillText(`EXTENDED WDTH [E]: ${liveWdth}%`, barX, H - 68);
   }
 
-  // Toast hláška v hornom strede
   if (state.toastTimer > 0 && state.toast) {
     ctx.font = '600 11px "IBM Plex Mono", monospace';
     const tw = ctx.measureText(state.toast).width;
-    ctx.fillStyle = 'rgba(24, 24, 23, 0.92)';
+    ctx.fillStyle = 'rgba(34, 33, 31, 0.94)';
     ctx.fillRect(camX - tw / 2 - 14, 14, tw + 28, 26);
-    ctx.strokeStyle = '#D13223';
+    ctx.strokeStyle = pal.accentRed;
     ctx.lineWidth = 1;
     ctx.strokeRect(camX - tw / 2 - 14, 14, tw + 28, 26);
-    ctx.fillStyle = '#F3F1EC';
+    ctx.fillStyle = '#DFDBD2';
     ctx.textAlign = 'center';
     ctx.fillText(state.toast, camX, 31);
     ctx.textAlign = 'left';
@@ -1260,10 +1700,6 @@ function drawFrame() {
   ctx.restore();
   ctx.restore();
 }
-
-// ===========================================================================
-// ROHOVÝ BOČNÝ PANEL DIAGNOSTIKY (BEZ MODÁLNEHO OKNA!)
-// ===========================================================================
 
 function canDiagnose() {
   if (state.redOrbs.length === 0) return false;
@@ -1292,10 +1728,10 @@ function submitDiagnosis() {
     const bonus = Math.max(80, 250 - (state.diagTries - 1) * 50);
     state.score += bonus;
     state.zoomTarget = lvl.mode === 'single' ? 1.05 : 0.88;
-    if (state.levelIdx + 1 >= LEVELS.length) {
+    if (state.levelIdx + 1 >= state.campaign.length) {
       state.phase = 'all_won';
       if (context && context.store) {
-        context.store.recordScore('glyphRoll', state.score, LEVELS.length);
+        context.store.recordScore('glyphRoll', state.score, state.campaign.length);
         context.onStatsChange?.();
       }
     } else {
@@ -1369,17 +1805,17 @@ function renderSidePanel() {
     slot.innerHTML = `
       <aside class="gr-corner-panel is-win">
         <div class="gr-corner-head">
-          <span style="color: #5CC28F;">${isAll ? 'VŠETKY KAPITOLY HOTOVÉ' : '3 Z 3 SEDIA · ODHALENÉ'}</span>
+          <span style="color: #6BC193;">${isAll ? 'KAMPAŇ DOKONČENÁ!' : '3 Z 3 SEDIA · ODHALENÉ'}</span>
         </div>
         <div class="gr-corner-title">${glyphStr} — ${lvl.fontName}</div>
         <div class="gr-corner-sub">${lvl.category}</div>
         <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 12px;" id="btn-gr2-next">
-          ${isAll ? 'Nová kampaň [Enter]' : 'Ďalší level [Enter]'}
+          ${isAll ? 'Nová náhodná kampaň [Enter]' : 'Ďalšie kolo [Enter]'}
         </button>
       </aside>
     `;
     slot.querySelector('#btn-gr2-next')?.addEventListener('click', () => {
-      if (isAll) loadLevel(0, true);
+      if (isAll) startNewCampaign();
       else loadLevel(state.levelIdx + 1, false);
     });
     return;
@@ -1453,9 +1889,12 @@ function renderSidePanel() {
 function renderUI() {
   if (!rootEl) return;
   const lvl = getLevel();
-  const lvlTabs = LEVELS.map((l, i) => `
+  const sl0 = state.slots[0];
+  const showExtendedBtn = lvl.abilities.extended && (!sl0 || sl0.wdthSupported);
+
+  const lvlTabs = state.campaign.map((l, i) => `
     <button type="button" class="seg-btn ${i === state.levelIdx ? 'is-active' : ''}" data-gr2-lvl="${i}">
-      0${l.id}
+      0${i + 1}
     </button>
   `).join('');
 
@@ -1479,11 +1918,13 @@ function renderUI() {
     `
     : '';
 
+  const palName = PALETTES[state.paletteKey].name;
+
   rootEl.innerHTML = `
     <div class="module-header">
       <div class="module-title-group">
-        <h2>05 / GLYPH // ROLL 2.2</h2>
-        <p>${lvl.chapter} · ${lvl.title}</p>
+        <h2>05 / GLYPH // ROLL 3.0</h2>
+        <p>${lvl.chapter} · 0${state.levelIdx + 1} / ${lvl.title}</p>
       </div>
       <div class="module-controls">
         <div class="hud-strip">
@@ -1491,12 +1932,13 @@ function renderUI() {
           <div class="hud-item">● OKROVÉ<strong id="gr2-och">0/2</strong></div>
           <div class="hud-item">SKÓRE<strong id="gr2-score">${state.score}</strong></div>
         </div>
-        <div class="segmented-bar" role="group" aria-label="Levely">${lvlTabs}</div>
+        <div class="segmented-bar" role="group" aria-label="Kolá kampane">${lvlTabs}</div>
+        <button type="button" class="btn" id="btn-gr2-shuffle" title="Namieša úplne novú 5-kolovú kombináciu písiem a úloh">NOVÁ ZOSTAVA ↻</button>
         <button type="button" class="btn" id="btn-gr2-fs">FULLSCREEN [F]</button>
       </div>
     </div>
 
-    <div class="gr-arena-wrap ${state.isPseudoFs ? 'is-pseudo-fs' : ''}" id="gr-arena-wrap">
+    <div class="gr-arena-wrap ${state.isPseudoFs ? 'is-pseudo-fs' : ''}" id="gr-arena-wrap" style="background-color: ${PALETTES[state.paletteKey].bg};">
       <canvas id="glyph-roll-canvas" class="gr-vector-canvas"></canvas>
 
       <div id="gr-side-slot"></div>
@@ -1505,12 +1947,13 @@ function renderUI() {
         <div class="gr-dock-left">
           <button type="button" class="btn" id="btn-gr2-rot-l">← DOĽAVA</button>
           <button type="button" class="btn" id="btn-gr2-rot-r">DOPRAVA →</button>
-          ${lvl.abilities.extended ? '<button type="button" class="btn" id="btn-gr2-ext">EXTENDED [E]</button>' : ''}
-          ${lvl.abilities.bold ? '<button type="button" class="btn" id="btn-gr2-bold">BOLD [SPACE]</button>' : ''}
+          ${showExtendedBtn ? '<button type="button" class="btn" id="btn-gr2-ext">EXTENDED WDTH [E]</button>' : ''}
+          ${lvl.abilities.bold ? '<button type="button" class="btn" id="btn-gr2-bold">BOLD WGHT [SPACE]</button>' : ''}
           ${kernControls}
           ${leadControls}
         </div>
         <div class="gr-dock-right">
+          <button type="button" class="btn" id="btn-gr2-pal" title="Prepína jemný (proti kinetóze) a stredný kontrast">KONTRAST: ${palName}</button>
           <button type="button" class="btn" id="btn-gr2-reset">R</button>
           <button type="button" class="btn" id="btn-gr2-fs-inner">⛶</button>
         </div>
@@ -1518,7 +1961,7 @@ function renderUI() {
     </div>
 
     <div class="press-inspector" style="margin-top: 14px;">
-      <div class="feedback-status">ZADANIE LEVELU · ČERVENÉ = ANATÓMIA · OKROVÉ = EXTENDED BONUS · ČIERNE = RIZIKO</div>
+      <div class="feedback-status">ZADANIE KOLA · 100 % VARIABILNÉ FONTY (BEZ FALOŠNÉHO OBRYSU A DEFORMÁCIE)</div>
       <p class="feedback-note" style="font-size: 14px; margin-top: 6px;">${lvl.brief}</p>
     </div>
   `;
@@ -1527,9 +1970,15 @@ function renderUI() {
     b.addEventListener('click', () => loadLevel(Number(b.dataset.gr2Lvl), false));
   });
 
+  rootEl.querySelector('#btn-gr2-shuffle')?.addEventListener('click', startNewCampaign);
   rootEl.querySelector('#btn-gr2-fs')?.addEventListener('click', toggleFullscreen);
   rootEl.querySelector('#btn-gr2-fs-inner')?.addEventListener('click', toggleFullscreen);
   rootEl.querySelector('#btn-gr2-reset')?.addEventListener('click', () => loadLevel(state.levelIdx, false));
+  rootEl.querySelector('#btn-gr2-pal')?.addEventListener('click', () => {
+    state.paletteKey = state.paletteKey === 'calm' ? 'medium' : 'calm';
+    renderUI();
+    resizeCanvas();
+  });
   rootEl.querySelector('#btn-gr2-k-minus')?.addEventListener('click', () => adjustKerning(-20));
   rootEl.querySelector('#btn-gr2-k-plus')?.addEventListener('click', () => adjustKerning(20));
   rootEl.querySelector('#btn-gr2-l-minus')?.addEventListener('click', () => adjustLeading(-20));
@@ -1580,6 +2029,7 @@ export function mount(container, ctx) {
 
   kd = (e) => {
     const lvl = getLevel();
+    if (!lvl) return;
 
     if (e.altKey) {
       if (e.key === 'ArrowLeft' && lvl.abilities.kerning) { e.preventDefault(); adjustKerning(-20); return; }
@@ -1591,7 +2041,7 @@ export function mount(container, ctx) {
     if (state.phase === 'won' || state.phase === 'all_won') {
       if (e.key === 'Enter') {
         e.preventDefault();
-        if (state.phase === 'all_won') loadLevel(0, true);
+        if (state.phase === 'all_won') startNewCampaign();
         else loadLevel(state.levelIdx + 1, false);
       }
       return;
@@ -1644,7 +2094,7 @@ export function mount(container, ctx) {
   document.addEventListener('fullscreenchange', fsHandler);
 
   startLoop();
-  loadLevel(0, true);
+  startNewCampaign();
 }
 
 export function unmount() {
