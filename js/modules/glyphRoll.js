@@ -1,20 +1,20 @@
 /**
- * MODUL 05: GLYPH // ROLL 2.1
+ * MODUL 05: GLYPH // ROLL 2.2
  * Vektorovo ostrá fullscreen fyzikálna typografická hra (3 kapitoly: Znak → Slovo → Sadzba).
  *
- * Opravy & vylepšenia v2.1:
- * - Správny smer pohybu: šípka vpravo [→] posúva guličku po obvode doprava, [←] doľava.
- * - Plný obojstranný Signed Distance Field (SDF) + plynulá interpolácia Regular↔Bold
- *   + spriahnutie pozície guličky pri sťahovaní Extended + poistka proti úniku mimo tvar.
- * - Nulové trasenie kamery a nulové strobo blikanie v úzkych krkoch alebo pri hazardoch.
- * - Ešte výraznejší makro-zoom (skutočný abstraktný fragment) + jemný smerový kompas na hrane.
- * - Rohový bočný panel diagnostiky: po 2/3 červených bodov sa rovno vysunie na boku obrazovky
- *   bez modálneho okna, takže môžeš ďalej otáčať písmom a overovať tagy za chodu.
+ * Opravy v2.2:
+ * - Explicitné asynchrónne načítanie fontov (`document.fonts.load`) PRED výpočtom SDF masky:
+ *   kolízna maska a vektorový znak teraz sedia na 100 % presne (koniec posunu v EB Garamond / Bodoni).
+ * - Okrové bonusové body pre Extended [E] sú umiestnené bezpečne mimo dosah normálneho rezu
+ *   aj Bold Boostu (min. 16 px mimo obrys, Extended rozšírené na 1.44×), takže bez [E] ich nie je možné vziať.
+ * - Live aktualizácia počítadla červených bodov v pravom rohovom čipe pri každom zbere (0/2 → 1/2 → panel).
+ * - Vyššie odsadenie spodného HUD textu nad ovládacou lištou, aby sa nikdy neprekrývali.
  */
 
 const MASK_N = 420;
 const HALF_N = MASK_N / 2;
 const BALL_R = 5.4;
+const EXT_MAX = 1.44;
 
 const LEVELS = [
   // =========================================================================
@@ -31,7 +31,7 @@ const LEVELS = [
     abilities: { extended: true, bold: false, kerning: false, leading: false },
     hazardCount: 0,
     zoom: 3.75,
-    brief: 'Otáčaj písmom [← →] a preskúmaj fragment tvaru. Drž [E] Extended, aby písmeno dosiahlo na okrový bonus mimo obrys. Po 2/3 červených bodov sa v pravom rohu rovno vysunú tagy.',
+    brief: 'Otáčaj písmom [← →] a preskúmaj fragment tvaru. Drž [E] Extended, aby písmeno dosiahlo na okrový bonus ďaleko mimo obrys. Po 2/3 červených bodov sa v pravom rohu rovno vysunú tagy.',
     slots: [
       { id: 's0', char: 'S', fontWeight: 700, fontSize: 310, fontFamily: '"Inter", sans-serif', strokeBoost: 14, baseX: 0, baseY: 0 }
     ],
@@ -196,12 +196,13 @@ let kd = null;
 let ku = null;
 let fsHandler = null;
 let resizeHandler = null;
+let loadToken = 0;
 
 const keys = { left: false, right: false, bold: false, extended: false };
 
 let state = {
   levelIdx: 0,
-  phase: 'playing', // 'playing' | 'won' | 'all_won'
+  phase: 'loading', // 'loading' | 'playing' | 'won' | 'all_won'
   isPseudoFs: false,
   diagCollapsed: false,
   theta: 0,
@@ -233,8 +234,19 @@ let state = {
 };
 
 // ===========================================================================
-// SKUTOČNÝ OBOJSTRANNÝ SIGNED DISTANCE FIELD (INSIDE > 0, OUTSIDE < 0)
+// EXPLICITNÉ NAČÍTANIE FONTOV + OBOJSTRANNÝ SIGNED DISTANCE FIELD
 // ===========================================================================
+
+async function ensureLevelFontsLoaded(lvl) {
+  if (!document.fonts || typeof document.fonts.load !== 'function') return;
+  const tasks = lvl.slots.map((s) => {
+    const css = `${s.fontWeight} ${s.fontSize}px ${s.fontFamily}`;
+    return document.fonts.load(css, `${s.char}Hxpg`).catch(() => {});
+  });
+  tasks.push(document.fonts.load('600 12px "IBM Plex Mono"', '0123456789').catch(() => {}));
+  await Promise.all(tasks);
+  await document.fonts.ready;
+}
 
 function computeUnsignedChamfer(bin, N, targetVal) {
   const INF = 1e6;
@@ -297,7 +309,6 @@ function sampleSDFGrid(sdf, lx, ly) {
   const x = lx + HALF_N;
   const y = ly + HALF_N;
   if (x < 1 || y < 1 || x >= MASK_N - 2 || y >= MASK_N - 2) {
-    // Mimo okraja masky vráť hladkú zápornú vzdialenosť k stredu, aby gradient vždy viedol späť dnu
     const dx = Math.max(0, 1 - x, x - (MASK_N - 2));
     const dy = Math.max(0, 1 - y, y - (MASK_N - 2));
     return -120 - Math.hypot(dx, dy);
@@ -427,30 +438,39 @@ function snapInsideSlot(slot, rx, ry, useBoldForNav) {
   return best;
 }
 
+/**
+ * Umiestni okrové bonusové body DOSTATOČNE ĎALEKO mimo normálneho obrysu (min. 16 px mimo
+ * normálneho písmena aj mimo Bold Boostu), ale stále pohodlne vnútri pri Extended (1.44×).
+ */
 function findOchreOrbOutsideSlot(slot, avoidPoints) {
-  const EXT = 1.32;
   const { minX, maxX, minY, maxY } = slot.bbox;
   const candidates = [];
 
-  for (let y = Math.floor(minY) + 18; y <= Math.ceil(maxY) - 18; y += 6) {
-    for (let x = Math.floor(minX * EXT) + 6; x <= Math.ceil(maxX * EXT) - 6; x += 6) {
+  for (let y = Math.floor(minY) + 14; y <= Math.ceil(maxY) - 14; y += 5) {
+    for (let x = Math.floor(minX * EXT_MAX) + 6; x <= Math.ceil(maxX * EXT_MAX) - 6; x += 5) {
       const dReg = sampleSDFGrid(slot.sdfReg, x, y);
-      if (dReg > -2.0) continue; // musí byť jasne mimo normálneho obrysu
-      const dExt = sampleSDFGrid(slot.sdfReg, x / EXT, y);
-      if (dExt >= BALL_R + 3.0) {
+      const dBold = sampleSDFGrid(slot.sdfBold, x, y);
+      // Musí byť ďaleko mimo normálneho rezu (-16 px) aj mimo Bold Boostu (-7 px)
+      if (dReg > -16.0 || dBold > -7.0) continue;
+
+      // Pri plnom Extended musí gulička pohodlne vojsť do tohto bodu
+      const dExt = sampleSDFGrid(slot.sdfReg, x / EXT_MAX, y);
+      if (dExt >= BALL_R + 1.4) {
         const tooClose = avoidPoints.some((p) => Math.hypot(p.lx - x, p.ly - y) < 55);
         if (!tooClose) {
-          candidates.push({ lx: x, ly: y, clearance: dExt });
+          // Preferujeme body čo najďalej od normálneho obrysu (-dReg) s dostatočným priestorom v Extended
+          candidates.push({ lx: x, ly: y, score: -dReg * 1.4 + dExt });
         }
       }
     }
   }
 
   if (candidates.length === 0) return [];
-  candidates.sort((a, b) => b.clearance - a.clearance);
+  candidates.sort((a, b) => b.score - a.score);
   const picked = [candidates[0]];
   for (let i = 1; i < candidates.length && picked.length < 2; i += 1) {
-    if (Math.hypot(candidates[i].lx - picked[0].lx, candidates[i].ly - picked[0].ly) > 110) {
+    // Druhý bonus ideálne na opačnej strane znaku alebo aspoň 120 px ďaleko
+    if (Math.hypot(candidates[i].lx - picked[0].lx, candidates[i].ly - picked[0].ly) > 120) {
       picked.push(candidates[i]);
     }
   }
@@ -481,7 +501,7 @@ function findHazardsInSlot(slot, count, avoidPoints, useBold) {
 }
 
 // ===========================================================================
-// NAČÍTANIE LEVELU & ŠTART
+// ASYNCHRÓNNE NAČÍTANIE LEVELU (GARANTOVANÝ FONT PRED SDF)
 // ===========================================================================
 
 function getLevel() {
@@ -493,13 +513,25 @@ function showToast(text, duration = 2.4) {
   state.toastTimer = duration;
 }
 
-function loadLevel(idx, resetScore = false) {
+async function loadLevel(idx, resetScore = false) {
+  loadToken += 1;
+  const myToken = loadToken;
+
   if (resetScore) state.score = 0;
   state.levelIdx = idx;
-  state.phase = 'playing';
+  state.phase = 'loading';
   state.diagCollapsed = false;
+  state.slots = [];
 
   const lvl = getLevel();
+  renderUI();
+  resizeCanvas();
+
+  // POČKÁME na reálne stiahnutie všetkých fontov levelu -> až potom pečieme SDF masky!
+  await ensureLevelFontsLoaded(lvl);
+  if (myToken !== loadToken || !rootEl) return;
+
+  state.phase = 'playing';
   state.theta = 0;
   state.omega = 0;
   state.zoomCur = lvl.zoom;
@@ -522,7 +554,6 @@ function loadLevel(idx, resetScore = false) {
 
   const useBold = lvl.abilities.bold;
   const spawnSlot = state.slots[lvl.spawnAnchor.slot];
-  // Štart vždy v bezpečnom bode normálneho rezu
   const sp = snapInsideSlot(spawnSlot, lvl.spawnAnchor.rx, lvl.spawnAnchor.ry, false);
   const bx = spawnSlot.curX + sp.lx;
   const by = spawnSlot.curY + sp.ly;
@@ -578,8 +609,8 @@ function loadLevel(idx, resetScore = false) {
     });
   }
 
-  renderUI();
-  resizeCanvas();
+  updateHudReadouts();
+  renderSidePanel();
 }
 
 // ===========================================================================
@@ -655,7 +686,7 @@ function updateSlotPositions(dt) {
 }
 
 // ===========================================================================
-// FYZIKA GULIČKY S OBOJSTRANNÝM SDF (NEPREPUSTNÉ STENY, BEZ TRASENIA)
+// FYZIKA GULIČKY S OBOJSTRANNÝM SDF (100 % ZOSÚLADENÉ S VEKTOROVÝM FONTOM)
 // ===========================================================================
 
 function sampleWorldSDF(wx, wy, customBold = state.boldAmount, customExt = state.extFactor) {
@@ -668,7 +699,6 @@ function sampleWorldSDF(wx, wy, customBold = state.boldAmount, customExt = state
     const ly = wy - sl.curY;
     const dReg = sampleSDFGrid(sl.sdfReg, lx, ly);
     const dBold = sampleSDFGrid(sl.sdfBold, lx, ly);
-    // Plynulá interpolácia SDF bez skokového blikania!
     const d = dReg + (dBold - dReg) * customBold;
     if (d > bestD) {
       bestD = d;
@@ -684,20 +714,19 @@ function stepPhysics(dt) {
   state.zoomCur += (state.zoomTarget - state.zoomCur) * Math.min(1, dt * 4.2);
   if (state.toastTimer > 0) state.toastTimer = Math.max(0, state.toastTimer - dt);
 
-  if (state.phase !== 'playing') return;
+  if (state.phase !== 'playing' || state.slots.length === 0) return;
 
   state.elapsed += dt;
   updateSlotPositions(dt);
 
-  // OPRAVA 1: Šípka VPRAVO (+2.15) otáča písmeno v smere hod. ručičiek -> pravá strana klesá -> gulička sa kotúľa DOPRAVA!
   const targetOmega = (keys.right ? 2.15 : 0) + (keys.left ? -2.15 : 0);
   state.omega += (targetOmega - state.omega) * Math.min(1, dt * 11);
   state.theta += state.omega * dt;
 
-  // Extended [E] — pri sťahovaní písmena sa gulička plynulo vezie dovnútra spolu s ním, aby nikdy nevypadla von!
+  // Extended [E] s invariantným spriahnutím polohy guličky
   const prevExt = state.extFactor;
   const wantExt = lvl.abilities.extended && keys.extended;
-  const targetExt = wantExt ? 1.32 : 1.0;
+  const targetExt = wantExt ? EXT_MAX : 1.0;
   state.extFactor += (targetExt - state.extFactor) * Math.min(1, dt * 10);
   if (Math.abs(state.extFactor - prevExt) > 1e-6) {
     const owner = state.slots[state.ball.ownerIdx];
@@ -708,19 +737,18 @@ function stepPhysics(dt) {
     }
   }
 
-  // Bold Boost [SPACE] — v úzkom vlasovom krku nenechá písmeno zovrieť guličku kmitaním
+  // Bold Boost [SPACE]
   const wantBold = lvl.abilities.bold && keys.bold && state.boldEnergy > 2;
   if (wantBold) {
     state.boldAmount += (1 - state.boldAmount) * Math.min(1, dt * 12);
     state.boldEnergy = Math.max(0, state.boldEnergy - dt * 28);
   } else {
     const nextBold = state.boldAmount + (0 - state.boldAmount) * Math.min(1, dt * 10);
-    // Ak gulička sedí priamo v úzkom krku, kde by sa v Regular nezmestila, drž minimálny lokálny vankúš bez trasenia
     const dAtNext = sampleWorldSDF(state.ball.x, state.ball.y, nextBold, state.extFactor).d;
-    if (dAtNext >= BALL_R - 0.8 || nextBold >= state.boldAmount) {
+    if (dAtNext >= BALL_R - 0.6 || nextBold >= state.boldAmount) {
       state.boldAmount = nextBold;
     } else {
-      state.boldAmount = Math.max(nextBold, state.boldAmount - dt * 0.45);
+      state.boldAmount = Math.max(nextBold, state.boldAmount - dt * 0.35);
     }
     state.boldEnergy = Math.min(100, state.boldEnergy + dt * 24);
   }
@@ -728,7 +756,6 @@ function stepPhysics(dt) {
   const b = state.ball;
   if (b.invuln > 0) b.invuln = Math.max(0, b.invuln - dt);
 
-  // Gravitácia v lokálnych súradniciach otočeného písmena
   const G = 450;
   const gx = Math.sin(state.theta) * G;
   const gy = Math.cos(state.theta) * G;
@@ -744,18 +771,16 @@ function stepPhysics(dt) {
     b.vx *= damp;
     b.vy *= damp;
 
-    // Limit rýchlosti proti tunelovaniu cez tenké steny
     const spd = Math.hypot(b.vx, b.vy);
-    if (spd > 260) {
-      b.vx = (b.vx / spd) * 260;
-      b.vy = (b.vy / spd) * 260;
+    if (spd > 250) {
+      b.vx = (b.vx / spd) * 250;
+      b.vy = (b.vy / spd) * 250;
     }
 
     b.x += b.vx * h;
     b.y += b.vy * h;
 
-    // Iteratívna projekcia pozdĺž obojstranného Signed Distance Fieldu (max 4 jemné kroky -> nulové úniky aj nulové kmitanie)
-    for (let iter = 0; iter < 4; iter += 1) {
+    for (let iter = 0; iter < 5; iter += 1) {
       const res = sampleWorldSDF(b.x, b.y);
       if (res.d > 0) b.ownerIdx = res.ownerIdx;
       if (res.d >= BALL_R) break;
@@ -765,13 +790,12 @@ function stepPhysics(dt) {
       const nyRaw = sampleWorldSDF(b.x, b.y + eps).d - sampleWorldSDF(b.x, b.y - eps).d;
       const len = Math.hypot(nxRaw, nyRaw);
 
-      if (len > 0.22) {
+      if (len > 0.20) {
         const nx = nxRaw / len;
         const ny = nyRaw / len;
         const pen = BALL_R - res.d;
-        // Mäkký relaxačný koeficient 0.72 úplne eliminuje mikrokmitanie v rohoch!
-        b.x += nx * Math.min(pen * 0.72, 2.2);
-        b.y += ny * Math.min(pen * 0.72, 2.2);
+        b.x += nx * Math.min(pen * 0.78, 2.4);
+        b.y += ny * Math.min(pen * 0.78, 2.4);
 
         if (iter === 0) {
           const vn = b.vx * nx + b.vy * ny;
@@ -781,19 +805,17 @@ function stepPhysics(dt) {
           }
         }
       } else {
-        // Mediálna os úzkeho ťahu (stlačená z oboch strán) -> pokojné utlmenie bez kmitania
         b.vx *= 0.85;
         b.vy *= 0.85;
         break;
       }
     }
 
-    // Absolútna poistka: ak by sa gulička dostala za vonkajší obrys (d < 1.2), vráti sa na posledný bezpečný bod
     const finalCheck = sampleWorldSDF(b.x, b.y);
-    if (finalCheck.d >= BALL_R * 0.75) {
+    if (finalCheck.d >= BALL_R * 0.80) {
       b.safeX = b.x;
       b.safeY = b.y;
-    } else if (finalCheck.d < 1.0) {
+    } else if (finalCheck.d < BALL_R * 0.35) {
       b.x = b.safeX;
       b.y = b.safeY;
       b.vx *= -0.15;
@@ -810,7 +832,7 @@ function stepPhysics(dt) {
     const sl = state.slots[orb.slotIdx];
     const ox = sl.curX + orb.lx * state.extFactor;
     const oy = sl.curY + orb.ly;
-    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 9.5) {
+    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 7.5) {
       orb.taken = true;
       orb.revealTimer = 4.5;
       state.score += 100;
@@ -820,22 +842,23 @@ function stepPhysics(dt) {
   const takenAfter = state.redOrbs.filter((o) => o.taken).length;
   const unlockedAfter = canDiagnose();
 
-  if (!unlockedBefore && unlockedAfter) {
-    state.diagCollapsed = false;
-    showToast('DIAGNOSTIKA ODOMKNUTÁ V PRAVOM ROHU!', 3.2);
+  if (takenAfter !== takenBefore) {
+    if (!unlockedBefore && unlockedAfter) {
+      state.diagCollapsed = false;
+      showToast('DIAGNOSTIKA ODOMKNUTÁ V PRAVOM ROHU!', 3.2);
+    }
+    updateHudReadouts();
     renderSidePanel();
   }
-  if (takenAfter !== takenBefore) {
-    updateHudReadouts();
-  }
 
-  // 2. Zber okrových bonusových guličiek (mimo normálny obrys -> cez Extended)
+  // 2. Zber okrových bonusových guličiek (vyžaduje reálne Extended priblíženie!)
   state.ochreOrbs.forEach((orb) => {
     if (orb.taken) return;
+    if (state.extFactor < 1.18) return; // Bez Extended nikdy nezoberieš
     const sl = state.slots[orb.slotIdx];
     const ox = sl.curX + orb.lx;
     const oy = sl.curY + orb.ly;
-    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 9.5) {
+    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 5.0) {
       orb.taken = true;
       state.score += 200;
       showToast('BONUS EXTENDED ZACHYTENÝ! (+200 b)', 2.4);
@@ -843,7 +866,7 @@ function stepPhysics(dt) {
     }
   });
 
-  // 3. Kolízia s rizikovými čiernymi guličkami (bez trasenia kamery a bez blikania!)
+  // 3. Kolízia s rizikovými čiernymi guličkami
   if (b.invuln <= 0) {
     const speed = Math.hypot(b.vx, b.vy);
     state.hazards.forEach((hz) => {
@@ -851,7 +874,7 @@ function stepPhysics(dt) {
       const hx = sl.curX + hz.lx * state.extFactor;
       const hy = sl.curY + hz.ly;
       const dist = Math.hypot(b.x - hx, b.y - hy);
-      if (dist < BALL_R + 8.5 && speed > 95) {
+      if (dist < BALL_R + 7.5 && speed > 95) {
         const nx = (b.x - hx) / (dist || 1);
         const ny = (b.y - hy) / (dist || 1);
         b.vx = nx * 165;
@@ -866,7 +889,7 @@ function stepPhysics(dt) {
 }
 
 // ===========================================================================
-// VEKTOROVÉ VYKRESĽOVANIE (HiDPI, MAKRO-FRAGMENT, SMEROVÝ KOMPAS)
+// VEKTOROVÉ VYKRESĽOVANIE (HiDPI, MAKRO-FRAGMENT)
 // ===========================================================================
 
 function resizeCanvas() {
@@ -881,7 +904,7 @@ function resizeCanvas() {
 
 function drawFrame() {
   const canvas = rootEl?.querySelector('#glyph-roll-canvas');
-  if (!canvas || state.slots.length === 0) return;
+  if (!canvas) return;
 
   const ctx = canvas.getContext('2d');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -891,17 +914,24 @@ function drawFrame() {
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  // Tmavé atramentové pozadie (bez #000000)
   ctx.fillStyle = '#181817';
   ctx.fillRect(0, 0, W, H);
 
-  // Ak je vpravo otvorený bočný panel diagnostiky, opticky posuň kotvu mierne doľava
+  if (state.phase === 'loading' || state.slots.length === 0) {
+    ctx.fillStyle = 'rgba(243, 241, 236, 0.72)';
+    ctx.font = '600 12px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('NAČÍTAVAM VEKTOROVÉ METRIKY PÍSMA…', W / 2, H / 2);
+    ctx.restore();
+    return;
+  }
+
   const panelOpen = canDiagnose() && !state.diagCollapsed && state.phase === 'playing';
   const camX = panelOpen && W > 760 ? W * 0.40 : W * 0.50;
   const isRevealed = state.phase === 'won' || state.phase === 'all_won';
-  const camY = H * (isRevealed ? 0.50 : 0.53);
+  const camY = H * (isRevealed ? 0.50 : 0.52);
 
-  // Jemná stredová zvislá os X
+  // Stredová zvislá os X
   ctx.save();
   ctx.strokeStyle = 'rgba(243, 241, 236, 0.07)';
   ctx.setLineDash([4, 5]);
@@ -926,7 +956,7 @@ function drawFrame() {
   ctx.scale(zoom, zoom);
   ctx.translate(-pivotX, -pivotY);
 
-  // 1. Typografické orientačné osi (BASE, X-HEIGHT, CAP, DESC)
+  // 1. Typografické orientačné osi
   const drawnRows = new Set();
   state.slots.forEach((sl) => {
     const rowKey = Math.round(sl.curY);
@@ -974,7 +1004,7 @@ function drawFrame() {
     ctx.restore();
   });
 
-  // 2. ČISTÝ VEKTOROVÝ RENDER REÁLNYCH PÍSMEN (#F3F1EC)
+  // 2. VEKTOROVÝ RENDER REÁLNYCH PÍSMEN (#F3F1EC)
   state.slots.forEach((sl) => {
     ctx.save();
     ctx.translate(sl.curX, sl.curY);
@@ -996,7 +1026,7 @@ function drawFrame() {
 
   const now = performance.now() * 0.004;
 
-  // 3. Okrové bonusové guličky (mimo normálneho obrysu)
+  // 3. Okrové bonusové guličky (ďaleko mimo normálneho obrysu — dosiahnuteľné len cez Extended)
   state.ochreOrbs.forEach((orb) => {
     if (orb.taken) return;
     const sl = state.slots[orb.slotIdx];
@@ -1006,13 +1036,13 @@ function drawFrame() {
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(ox, oy, 7.2 * pulse, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(217, 155, 38, 0.72)';
+    ctx.arc(ox, oy, 7.0 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(217, 155, 38, 0.78)';
     ctx.lineWidth = 1.3;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(ox, oy, 4.0, 0, Math.PI * 2);
+    ctx.arc(ox, oy, 3.8, 0, Math.PI * 2);
     ctx.fillStyle = '#D99B26';
     ctx.fill();
     ctx.restore();
@@ -1028,13 +1058,13 @@ function drawFrame() {
       const pulse = 1 + Math.sin(now * 1.6) * 0.12;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(ox, oy, 7.6 * pulse, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 7.4 * pulse, 0, Math.PI * 2);
       ctx.strokeStyle = '#D13223';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(ox, oy, 4.0, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 3.8, 0, Math.PI * 2);
       ctx.fillStyle = '#D13223';
       ctx.fill();
       ctx.restore();
@@ -1058,7 +1088,7 @@ function drawFrame() {
     }
   });
 
-  // 5. Rizikové čierne guličky (pokojný, neblikajúci štýl)
+  // 5. Rizikové čierne guličky
   state.hazards.forEach((hz) => {
     const sl = state.slots[hz.slotIdx];
     const hx = sl.curX + hz.lx * state.extFactor;
@@ -1066,7 +1096,7 @@ function drawFrame() {
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(hx, hy, 7.2, 0, Math.PI * 2);
+    ctx.arc(hx, hy, 7.0, 0, Math.PI * 2);
     ctx.fillStyle = '#181817';
     ctx.fill();
     ctx.strokeStyle = '#D13223';
@@ -1086,11 +1116,11 @@ function drawFrame() {
     ctx.restore();
   });
 
-  // 6. Hráčova čierna gulička (stabilná, bez strobo blikania)
+  // 6. Hráčova čierna gulička (vždy striktne vnútri bieleho znaku)
   ctx.save();
   if (b.invuln > 0) {
     ctx.beginPath();
-    ctx.arc(b.x, b.y, BALL_R + 3.2, 0, Math.PI * 2);
+    ctx.arc(b.x, b.y, BALL_R + 3.0, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(209, 50, 35, 0.65)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
@@ -1100,14 +1130,14 @@ function drawFrame() {
   ctx.fillStyle = '#181817';
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(b.x, b.y, 2.0, 0, Math.PI * 2);
+  ctx.arc(b.x, b.y, 1.9, 0, Math.PI * 2);
   ctx.fillStyle = state.boldAmount > 0.25 ? '#D13223' : (state.extFactor > 1.06 ? '#D99B26' : '#F3F1EC');
   ctx.fill();
   ctx.restore();
 
   ctx.restore(); // koniec transformácie kamery
 
-  // 7. Jemný smerový indikátor (kompas) k najbližšiemu nenazbieranému červenému bodu mimo záberu
+  // 7. Smerový kompas k najbližšiemu neobjavenému červenému bodu mimo záberu
   if (state.phase === 'playing') {
     let nearest = null;
     let minDist = 1e9;
@@ -1131,9 +1161,9 @@ function drawFrame() {
 
       const margin = 44;
       const rightBound = panelOpen && W > 760 ? W - 295 : W - margin;
-      if (sx < margin || sx > rightBound || sy < margin || sy > H - 64) {
+      if (sx < margin || sx > rightBound || sy < margin || sy > H - 90) {
         const ang = Math.atan2(sy - camY, sx - camX);
-        const rad = Math.min(camX - 36, camY - 56, 210);
+        const rad = Math.min(camX - 36, camY - 66, 210);
         const px = camX + Math.cos(ang) * rad;
         const py = camY + Math.sin(ang) * rad;
 
@@ -1152,7 +1182,7 @@ function drawFrame() {
     }
   }
 
-  // 8. In-canvas minimalistický HUD (vľavo hore + pravý horný odpočet ak nie je otvorený panel)
+  // 8. In-canvas HUD (čisté odsadenie od spodnej ovládacej lišty)
   ctx.save();
   ctx.font = '600 11px "IBM Plex Mono", monospace';
   const deg = ((Math.round((state.theta * 180) / Math.PI) % 360) + 360) % 360;
@@ -1170,8 +1200,7 @@ function drawFrame() {
     ctx.fillText(`${mark} ${txt}`, 18, y);
   });
 
-  // Živý ukazovateľ Kerningu / Leadingu a 10s odpočet (vľavo pod checklistom, nech nekoliduje s rohovým panelom!)
-  let microY = listStartY + state.redOrbs.length * 18 + 18;
+  const microY = listStartY + state.redOrbs.length * 18 + 18;
   if (lvl.abilities.kerning) {
     ctx.fillStyle = state.kernEm < 0 ? '#D13223' : 'rgba(243, 241, 236, 0.85)';
     ctx.fillText(`KERNING: ${state.kernEm} / 1000 EM`, 18, microY);
@@ -1197,20 +1226,20 @@ function drawFrame() {
     }
   }
 
-  // Spodný ľavý ukazovateľ Bold / Extended (nad dockom)
+  // Spodné indikátory Bold / Extended bezpečne nad spodnou lištou (H - 82 / H - 72)
   let barX = 18;
   if (lvl.abilities.bold) {
     ctx.fillStyle = 'rgba(243, 241, 236, 0.72)';
-    ctx.fillText('BOLD [SPACE]', barX, H - 64);
+    ctx.fillText('BOLD [SPACE]', barX, H - 78);
     ctx.fillStyle = 'rgba(243, 241, 236, 0.16)';
-    ctx.fillRect(barX, H - 56, 118, 6);
+    ctx.fillRect(barX, H - 70, 118, 6);
     ctx.fillStyle = state.boldAmount > 0.2 ? '#D13223' : '#F3F1EC';
-    ctx.fillRect(barX, H - 56, Math.round(1.18 * state.boldEnergy), 6);
+    ctx.fillRect(barX, H - 70, Math.round(1.18 * state.boldEnergy), 6);
     barX += 138;
   }
   if (lvl.abilities.extended) {
-    ctx.fillStyle = state.extFactor > 1.05 ? '#D99B26' : 'rgba(243, 241, 236, 0.72)';
-    ctx.fillText(`EXTENDED [E]: ${state.extFactor > 1.05 ? 'AKTÍVNE' : 'VYP'}`, barX, H - 53);
+    ctx.fillStyle = state.extFactor > 1.15 ? '#D99B26' : 'rgba(243, 241, 236, 0.72)';
+    ctx.fillText(`EXTENDED [E]: ${state.extFactor > 1.15 ? 'AKTÍVNE' : 'VYP'}`, barX, H - 68);
   }
 
   // Toast hláška v hornom strede
@@ -1237,6 +1266,7 @@ function drawFrame() {
 // ===========================================================================
 
 function canDiagnose() {
+  if (state.redOrbs.length === 0) return false;
   const redCount = state.redOrbs.filter((o) => o.taken).length;
   return redCount >= Math.ceil((state.redOrbs.length * 2) / 3);
 }
@@ -1327,6 +1357,11 @@ function renderSidePanel() {
   const slot = rootEl?.querySelector('#gr-side-slot');
   if (!slot) return;
   const lvl = getLevel();
+
+  if (state.phase === 'loading') {
+    slot.innerHTML = '';
+    return;
+  }
 
   if (state.phase === 'won' || state.phase === 'all_won') {
     const isAll = state.phase === 'all_won';
@@ -1447,7 +1482,7 @@ function renderUI() {
   rootEl.innerHTML = `
     <div class="module-header">
       <div class="module-title-group">
-        <h2>05 / GLYPH // ROLL 2.1</h2>
+        <h2>05 / GLYPH // ROLL 2.2</h2>
         <p>${lvl.chapter} · ${lvl.title}</p>
       </div>
       <div class="module-controls">
@@ -1608,20 +1643,13 @@ export function mount(container, ctx) {
   window.addEventListener('resize', resizeHandler);
   document.addEventListener('fullscreenchange', fsHandler);
 
-  const boot = () => {
-    loadLevel(0, true);
-    startLoop();
-  };
-
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(boot);
-  } else {
-    boot();
-  }
+  startLoop();
+  loadLevel(0, true);
 }
 
 export function unmount() {
   stopLoop();
+  loadToken += 1;
   if (kd) window.removeEventListener('keydown', kd);
   if (ku) window.removeEventListener('keyup', ku);
   if (resizeHandler) window.removeEventListener('resize', resizeHandler);
