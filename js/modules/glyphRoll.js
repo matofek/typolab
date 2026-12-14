@@ -1,5 +1,5 @@
 /**
- * MODUL 05: GLYPH // ROLL 3.2
+ * MODUL 05: GLYPH // ROLL 3.3
  * Vektorovo ostrá fullscreen fyzikálna typografická hra (3 kapitoly: Znak → Slovo → Sadzba).
  *
  * Opravy v3.1:
@@ -472,6 +472,197 @@ const CHALLENGE_POOL = {
   ]
 };
 
+// Praktické bleskové mikro-otázky pre tyrkysové bonusové guličky (?)
+// 1 gulička = 1 otázka (3–4 s rozhodnutie v rohovom paneli, bez trestu za omyl)
+const QUIZ_BANK = {
+  single: [
+    {
+      q: 'Sádzaš príbalový leták lieku (6 pt, savý papier). Ktorú vlastnosť písma uprednostníš?',
+      options: [
+        'Vysoká x-height + monolineárny ťah',
+        'Nízka x-height + extrémny kontrast Didone',
+        'Úzky rez Condensed so šikmou osou'
+      ],
+      correct: 0,
+      why: 'Vysoká x-height zväčší vnútorné tvary a monolineárny ťah sa na savom papieri nerozpije.'
+    },
+    {
+      q: 'Prečo sa klasicistická antikva (Bodoni / Didot) nehodí na podsvietenú tabuľu na stanici?',
+      options: [
+        'Svetelná halácia pohltí jej tenké vlasové ťahy',
+        'Nemá slovenské znaky s diakritikou',
+        'Pätky sa na diaľku čítajú pomalšie než bezpätkové verzálky'
+      ],
+      correct: 0,
+      why: 'Silné podsvietenie rozširuje svetlo okolo písma a vlasové ťahy z diaľky miznú.'
+    },
+    {
+      q: 'Čo je „overshoot“ (optické prevýšenie) pri oblých znakoch ako O, S alebo a?',
+      options: [
+        'Mierny presah oblúka nad hornú líniu a pod účařie',
+        'Chyba pri exporte PDF bez orezových značiek',
+        'Príliš široký tracking v nadpise'
+      ],
+      correct: 0,
+      why: 'Bez 1–3 % presahu by oblé a špicaté znaky opticky pôsobili menšie než rovné H.'
+    },
+    {
+      q: 'Potrebuješ zmestiť dlhý názov do úzkeho stĺpca tabuľky. Čo je profesionálny postup?',
+      options: [
+        'Zvoliť pravý optický rez Condensed',
+        'Stlačiť normálny font cez horizontálnu mierku na 75 %',
+        'Znížiť tracking na −80 tisícin em'
+      ],
+      correct: 0,
+      why: 'Mechanické scaleX deformuje pomery zvislých a vodorovných ťahov; Condensed je opticky prekreslený.'
+    },
+    {
+      q: 'Ako najrýchlejšie odlíšiš renesančnú antikvu (Garamond) od klasicistickej (Bodoni)?',
+      options: [
+        'Podľa šikmej osi tieňovania a nábehových pätiek',
+        'Podľa toho, že renesančná nemá kurzívu',
+        'Renesančná má vždy extrémne vlasové vodorovné ťahy'
+      ],
+      correct: 0,
+      why: 'Renesančná antikva vychádza zo širokého pera (šikmá os, mierny kontrast, nábehové pätky).'
+    },
+    {
+      q: 'Prečo mávajú písma určené na dlhú knižnú beletriu skôr nižšiu až strednú x-height?',
+      options: [
+        'Dlhšie horné a dolné doťahy uľahčujú čítanie siluet celých slov',
+        'Šetria tlačiarenskú farbu na nenatieranom papieri',
+        'Aby sa zmestilo menej znakov na stranu'
+      ],
+      correct: 0,
+      why: 'Mozog pri dlhom čítaní neslabikuje znaky, ale skenuje charakteristické obrysy slov.'
+    },
+    {
+      q: 'Ktorá časť písma sa volá „apertúra“ (napr. pri c, e, s, a)?',
+      options: [
+        'Otvor prepájajúci vnútorný tvar znaku s vonkajším priestorom',
+        'Vzdialenosť medzi dvoma susednými riadkami textu',
+        'Dĺžka pätky pod spodným driekom'
+      ],
+      correct: 0,
+      why: 'Otvorená apertúra (humanistické písma) zabraňuje zámene znakov c/e/o pri malom stupni.'
+    },
+    {
+      q: 'Aký je hlavný prínos variabilného fontu (OpenType 1.8) oproti falošnému obrysu (Stroke)?',
+      options: [
+        'Plynulo mení osi wght/wdth pri zachovaní čistých proporcií a ostrých pätiek',
+        'Automaticky dopĺňa chýbajúcu slovenskú diakritiku',
+        'Znižuje rozlíšenie tlače na 150 DPI'
+      ],
+      correct: 0,
+      why: 'Variabilný font interpoluje autorom navrhnuté obrysy, kým umelý stroke zaobľuje a ničí pätky.'
+    }
+  ],
+  word: [
+    {
+      q: 'Akou klávesovou skratkou v Adobe InDesign / Illustrator ručne doladíš kerning medzi dvoma znakmi?',
+      options: [
+        'Alt / Option + šípka vľavo alebo vpravo',
+        'Ctrl / Cmd + Shift + Enter',
+        'Shift + Medzerník'
+      ],
+      correct: 0,
+      why: 'Alt/Option + ←/→ upravuje medzeru presne v krokoch tisícin em priamo medzi kurzorom.'
+    },
+    {
+      q: 'Máš 72 pt titulok zo samých verzálok (napr. „VÝSTAVA“). Ktorý kerning v InDesigne zafunguje spoľahlivejšie pri display písme?',
+      options: [
+        'Optical alebo ručné optické doladenie šikmých párov',
+        'Vypnúť kerning na 0, verzálky sa nekernujú',
+        'Pridať záporný tracking −60 na celé slovo'
+      ],
+      correct: 0,
+      why: 'Šikmé dvojice (VA, AV, TA) vytvárajú veľké biele diery, ktoré treba opticky vyrovnať.'
+    },
+    {
+      q: 'Aký je presný rozdiel medzi kerningom a trackingom?',
+      options: [
+        'Kerning rieši konkrétnu dvojicu znakov, tracking celý označený rozsah',
+        'Kerning je zvislý preklad, tracking vodorovný',
+        'Tracking sa používa iba pri pätkových písmach'
+      ],
+      correct: 0,
+      why: 'Kerning = lokálna optická korekcia páru; tracking = plošné zúženie/rozstrkanie slova či odseku.'
+    },
+    {
+      q: 'Ako správne vysádzaš rozsah rokov v slovenskej typografii?',
+      options: [
+        'En-pomlčkou bez medzier: 1995–2026',
+        'Spojovníkom bez medzier: 1995-2026',
+        'Spojovníkom s medzerami: 1995 - 2026'
+      ],
+      correct: 0,
+      why: 'Číselný rozsah „od–do“ vyžaduje en-pomlčku (–) bez medzier; spojovník spája len slová.'
+    },
+    {
+      q: 'Prečo pri verzálkach (CAPS) často jemne zvyšujeme tracking (+15 až +40)?',
+      options: [
+        'Verzálky sú navrhnuté na kontakt s minuskulami a vedľa seba pôsobia príliš tesne',
+        'Aby sa zabránilo kolízii horných doťahov',
+        'Je to povinné len pre fonty bez pätiek'
+      ],
+      correct: 0,
+      why: 'Jemné rozstrkanie verzálok vyrovná rytmus a zlepší čitateľnosť titulkov i medzititulkov.'
+    }
+  ],
+  block: [
+    {
+      q: 'Čo sa stane pri príliš nízkom preklade riadkov (napr. 10 pt písmo / 10 pt preklad)?',
+      options: [
+        'Dolné doťahy (p, g, y) kolidujú s hornými doťahmi (b, d, h) ďalšieho riadku',
+        'V texte vzniknú zvislé biele rieky',
+        'Zväčšia sa medziznakové medzery'
+      ],
+      correct: 0,
+      why: 'Bez dostatočného prekladu (zvyčajne 120–140 % stupňa) riadky narážajú do seba a oko stráca stopu.'
+    },
+    {
+      q: 'Ako v Adobe InDesigne systematicky vyriešiš jednoznakové predložky (v, s, z, k, a) na konci riadku?',
+      options: [
+        'Pevnou medzerou (&nbsp;) cez GREP štýl alebo hromadné nahradenie',
+        'Ručným vkladaním tvrdého Enteru pred každú predložku',
+        'Zarovnaním odseku na stred'
+      ],
+      correct: 0,
+      why: 'Pevná medzera automaticky stiahne predložku na nový riadok aj pri neskoršej zmene šírky stĺpca.'
+    },
+    {
+      q: 'V úzkom stĺpci (28 znakov na riadok) zarovnanom do bloku vznikajú biele „rieky“. Čo urobíš?',
+      options: [
+        'Prepneš na zástavku vľavo (alebo upravíš delenie slov a šírku stĺpca)',
+        'Zvýšiš tracking na +100, aby sa diery stratili',
+        'Stlačíš font horizontálne na 80 %'
+      ],
+      correct: 0,
+      why: 'Úzky stĺpec bez delenia slov nevie rovnomerne rozložiť medzery — zástavka vľavo drží čistý rytmus.'
+    },
+    {
+      q: 'Ktoré znamienka sa v slovenskej sadzbe oddeľujú pevnou medzerou od čísla?',
+      options: [
+        'Jednotky a znaky ako 5 €, 50 %, 20 mm, © 2026',
+        'Čiarka a výkričník na konci vety',
+        'Žiadne — čísla a jednotky sa píšu spolu'
+      ],
+      correct: 0,
+      why: 'Fyzikálne jednotky, meny aj znak © sa viažu k číslu pevnou medzerou, pred interpunkciu medzera nepatrí.'
+    },
+    {
+      q: 'Aké je bezpečné rozpätie glyfového škálovania v InDesigne (Justification) pri sadzbe do bloku?',
+      options: [
+        'Približne 98 % – 102 % (opticky nepostrehnuteľná korekcia)',
+        '75 % – 125 %, nech sa riadok vždy presne vyplní',
+        'Vypnúť delenie slov a nastaviť škálovanie na 140 %'
+      ],
+      correct: 0,
+      why: 'Jemné 2 % tolerancie pomôžu vyrovnať šedú farbu sadzby bez viditeľného deformovania tvaru písmen.'
+    }
+  ]
+};
+
 const PALETTES = {
   calm: {
     name: 'JEMNÝ',
@@ -481,6 +672,7 @@ const PALETTES = {
     wheelHub: '#B8B3A8',
     accentRed: '#C83B2B',
     accentOchre: '#C99636',
+    accentQuiz: '#2E8A7D',
     guideCap: 'rgba(216, 212, 202, 0.14)',
     guideBase: 'rgba(216, 212, 202, 0.24)',
     guideX: 'rgba(200, 59, 43, 0.42)',
@@ -494,6 +686,7 @@ const PALETTES = {
     wheelHub: '#DAD6CC',
     accentRed: '#D13223',
     accentOchre: '#D99B26',
+    accentQuiz: '#38A897',
     guideCap: 'rgba(243, 241, 236, 0.16)',
     guideBase: 'rgba(243, 241, 236, 0.30)',
     guideX: 'rgba(209, 50, 35, 0.48)',
@@ -541,7 +734,11 @@ let state = {
   ball: { x: 0, y: 0, vx: 0, vy: 0, ownerIdx: 0, invuln: 0, safeX: 0, safeY: 0, spinAngle: 0, spinOmega: 0 },
   redOrbs: [],
   ochreOrbs: [],
+  quizOrbs: [],
   hazards: [],
+  activeQuiz: null,
+  usedQuizIds: new Set(),
+  shellMounted: false,
 
   pickedTags: [],
   diagMessage: '',
@@ -1016,12 +1213,90 @@ function findHazardsInSlot(slot, count, avoidPoints, useBold) {
   return out;
 }
 
+function pickQuizQuestionsForMode(mode, count) {
+  const pool = QUIZ_BANK[mode] || QUIZ_BANK.single;
+  const fresh = shuffle(pool.filter((item) => !state.usedQuizIds.has(item.q)));
+  const fallback = shuffle(pool);
+  const combined = [...fresh, ...fallback];
+  const chosen = [];
+  const seen = new Set();
+  for (let i = 0; i < combined.length && chosen.length < count; i += 1) {
+    if (!seen.has(combined[i].q)) {
+      seen.add(combined[i].q);
+      chosen.push(combined[i]);
+      state.usedQuizIds.add(combined[i].q);
+    }
+  }
+  return chosen;
+}
+
+function findQuizOrbsInSlots(lvl, slots, spawnPt, redOrbs, hazards) {
+  const count = lvl.mode === 'single' ? 2 : 1;
+  const questions = pickQuizQuestionsForMode(lvl.mode, count);
+  const useBold = lvl.abilities.bold;
+  const out = [];
+
+  for (let qIdx = 0; qIdx < questions.length; qIdx += 1) {
+    const sIdx = slots.length > 1 ? (qIdx % slots.length) : 0;
+    const sl = slots[sIdx];
+    const sdf = useBold ? sl.sdfBold : sl.sdfReg;
+    const { minX, maxX, minY, maxY } = sl.bbox;
+
+    const avoid = [
+      ...(sIdx === lvl.spawnAnchor.slot ? [spawnPt] : []),
+      ...redOrbs.filter((r) => r.slotIdx === sIdx),
+      ...hazards.filter((h) => h.slotIdx === sIdx),
+      ...out.filter((o) => o.slotIdx === sIdx)
+    ];
+
+    let best = null;
+    let bestScore = -1e9;
+    for (let y = Math.floor(minY) + 12; y <= Math.ceil(maxY) - 12; y += 6) {
+      for (let x = Math.floor(minX) + 12; x <= Math.ceil(maxX) - 12; x += 6) {
+        const d = sampleSDFGrid(sdf, x, y);
+        if (d < BALL_R_NORMAL + 2.5) continue;
+        let minDist = 1e9;
+        for (let k = 0; k < avoid.length; k += 1) {
+          const dist = Math.hypot(avoid[k].lx - x, avoid[k].ly - y);
+          if (dist < minDist) minDist = dist;
+        }
+        if (minDist < 42) continue;
+        const score = minDist + d * 2.2;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { lx: x, ly: y };
+        }
+      }
+    }
+
+    if (best) {
+      // Premiešame poradie odpovedí, aby správna nebola vždy prvá!
+      const rawQ = questions[qIdx];
+      const indexedOpts = rawQ.options.map((text, origIdx) => ({ text, isCorrect: origIdx === rawQ.correct }));
+      const shuffledOpts = shuffle(indexedOpts);
+      out.push({
+        id: `quiz-${sIdx}-${qIdx}`,
+        slotIdx: sIdx,
+        lx: best.lx,
+        ly: best.ly,
+        taken: false,
+        answered: false,
+        question: rawQ.q,
+        options: shuffledOpts,
+        why: rawQ.why
+      });
+    }
+  }
+  return out;
+}
+
 function showToast(text, duration = 2.4) {
   state.toast = text;
   state.toastTimer = duration;
 }
 
 function startNewCampaign() {
+  state.usedQuizIds = new Set();
   state.campaign = buildRandomCampaign();
   loadLevel(0, true);
 }
@@ -1034,10 +1309,11 @@ async function loadLevel(idx, resetScore = false) {
   state.levelIdx = idx;
   state.phase = 'loading';
   state.diagCollapsed = false;
+  state.activeQuiz = null;
   state.slots = [];
 
   const lvl = getLevel();
-  renderUI();
+  syncLevelUI();
   resizeCanvas();
 
   await ensureLevelFontsLoaded(lvl);
@@ -1133,7 +1409,9 @@ async function loadLevel(idx, resetScore = false) {
     });
   }
 
-  renderUI();
+  state.quizOrbs = findQuizOrbsInSlots(lvl, state.slots, sp, state.redOrbs, state.hazards);
+
+  syncLevelUI();
   resizeCanvas();
 }
 
@@ -1240,7 +1518,7 @@ function stepPhysics(dt) {
   state.zoomCur += (state.zoomTarget - state.zoomCur) * Math.min(1, dt * 4.0);
   if (state.toastTimer > 0) state.toastTimer = Math.max(0, state.toastTimer - dt);
 
-  if (state.phase !== 'playing' || state.slots.length === 0) return;
+  if (state.phase !== 'playing' || state.slots.length === 0 || state.activeQuiz) return;
 
   state.elapsed += dt;
   updateSlotPositions(dt);
@@ -1434,6 +1712,27 @@ function stepPhysics(dt) {
       }
     });
   }
+
+  // 4. Zber tyrkysových bonusových kvízových guličiek (?)
+  for (let i = 0; i < state.quizOrbs.length; i += 1) {
+    const qOrb = state.quizOrbs[i];
+    if (qOrb.taken) continue;
+    const sl = state.slots[qOrb.slotIdx];
+    const wScale = sl.wdthSupported ? 1 + ((sl.extWdth - 100) / 100) * state.extAmount : 1;
+    const qx = sl.curX + qOrb.lx * wScale;
+    const qy = sl.curY + qOrb.ly;
+    if (Math.hypot(b.x - qx, b.y - qy) < visR + 7.5) {
+      qOrb.taken = true;
+      state.activeQuiz = qOrb;
+      keys.left = false;
+      keys.right = false;
+      keys.bold = false;
+      keys.extended = false;
+      updateHudReadouts();
+      renderSidePanel();
+      break;
+    }
+  }
 }
 
 function resizeCanvas() {
@@ -1471,7 +1770,7 @@ function drawFrame() {
     return;
   }
 
-  const panelOpen = canDiagnose() && !state.diagCollapsed && state.phase === 'playing';
+  const panelOpen = (Boolean(state.activeQuiz) || (canDiagnose() && !state.diagCollapsed)) && state.phase === 'playing';
   const camX = panelOpen && W > 760 ? W * 0.40 : W * 0.50;
   const isRevealed = state.phase === 'won' || state.phase === 'all_won';
   const camY = H * (isRevealed ? 0.50 : 0.52);
@@ -1628,6 +1927,38 @@ function drawFrame() {
     }
   });
 
+  // 4b. Tyrkysové bonusové kvízové guličky (?)
+  state.quizOrbs.forEach((orb) => {
+    if (orb.taken) return;
+    const sl = state.slots[orb.slotIdx];
+    const wScale = sl.wdthSupported ? 1 + ((sl.extWdth - 100) / 100) * state.extAmount : 1;
+    const qx = sl.curX + orb.lx * wScale;
+    const qy = sl.curY + orb.ly;
+    const pulse = 1 + Math.sin(now * 1.4 + 0.8) * 0.11;
+
+    ctx.save();
+    ctx.translate(qx, qy);
+    ctx.rotate(isRevealed ? 0 : -state.theta);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.2 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = pal.accentQuiz;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+    ctx.fillStyle = pal.accentQuiz;
+    ctx.fill();
+
+    ctx.fillStyle = '#F3F1EC';
+    ctx.font = '700 7.2px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', 0, 0.5);
+    ctx.restore();
+  });
+
   // 5. Rizikové čierne guličky
   state.hazards.forEach((hz) => {
     const sl = state.slots[hz.slotIdx];
@@ -1733,19 +2064,41 @@ function drawFrame() {
     }
   }
 
-  // 8. In-canvas HUD
+  // 8. In-canvas HUD (vrátane SKÓRE a počtu guličiek — vždy viditeľné aj vo FULLSCREENE!)
   ctx.save();
-  ctx.font = '600 11px "IBM Plex Mono", monospace';
   const deg = ((Math.round((state.theta * 180) / Math.PI) % 360) + 360) % 360;
   const sl0 = state.slots[0];
   const liveWght = Math.round(sl0.baseWght + (sl0.boldWght - sl0.baseWght) * state.boldAmount);
   const liveWdth = sl0.wdthSupported ? Math.round(100 + (sl0.extWdth - 100) * state.extAmount) : null;
+  const redTaken = state.redOrbs.filter((o) => o.taken).length;
+  const ochTaken = state.ochreOrbs.filter((o) => o.taken).length;
+  const quizDone = state.quizOrbs.filter((o) => o.taken).length;
 
-  ctx.fillStyle = 'rgba(216, 212, 202, 0.74)';
+  // Kompaktná bodová lišta v ľavom hornom rohu plátna
+  ctx.fillStyle = 'rgba(24, 24, 23, 0.76)';
+  ctx.fillRect(14, 12, 318, 30);
+  ctx.strokeStyle = 'rgba(216, 212, 202, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(14, 12, 318, 30);
+
+  ctx.font = '700 12px "IBM Plex Mono", monospace';
+  ctx.fillStyle = '#F3F1EC';
+  ctx.fillText(`SKÓRE ${String(state.score).padStart(4, '0')}`, 24, 31);
+
+  ctx.font = '600 11px "IBM Plex Mono", monospace';
+  ctx.fillStyle = pal.accentRed;
+  ctx.fillText(`● ${redTaken}/${state.redOrbs.length}`, 128, 31);
+  ctx.fillStyle = pal.accentOchre;
+  ctx.fillText(`● ${ochTaken}/${state.ochreOrbs.length}`, 188, 31);
+  ctx.fillStyle = pal.accentQuiz;
+  ctx.fillText(`? ${quizDone}/${state.quizOrbs.length}`, 248, 31);
+
+  ctx.font = '600 11px "IBM Plex Mono", monospace';
+  ctx.fillStyle = 'rgba(216, 212, 202, 0.72)';
   const axisReadout = liveWdth ? `WGHT ${liveWght} · WDTH ${liveWdth}%` : `WGHT ${liveWght}`;
-  ctx.fillText(`${lvl.chapter}  ·  ${axisReadout}  ·  ${String(deg).padStart(3, '0')}°`, 18, 26);
+  ctx.fillText(`${lvl.chapter}  ·  ${axisReadout}  ·  ${String(deg).padStart(3, '0')}°`, 18, 60);
 
-  const listStartY = 48;
+  const listStartY = 82;
   state.redOrbs.forEach((orb, idx) => {
     const y = listStartY + idx * 18;
     const showName = orb.taken || lvl.anatomyBlind;
@@ -1889,17 +2242,49 @@ function toggleFullscreen() {
   }
 }
 
+function answerBonusQuiz(optionIdx) {
+  const q = state.activeQuiz;
+  if (!q) return;
+  const chosen = q.options[optionIdx];
+  q.answered = true;
+  state.activeQuiz = null;
+
+  if (chosen && chosen.isCorrect) {
+    state.score += 150;
+    state.boldEnergy = 100;
+    if (state.kernTimer > 0) state.kernTimer = Math.min(10.0, state.kernTimer + 4.0);
+    if (state.leadTimer > 0) state.leadTimer = Math.min(10.0, state.leadTimer + 4.0);
+    showToast(`SPRÁVNE (+150 b · 100 % BOLD): ${q.why}`, 3.8);
+  } else {
+    const rightOpt = q.options.find((o) => o.isCorrect);
+    showToast(`BEZ TRESTU · SPRÁVNE: ${rightOpt ? rightOpt.text : q.why}`, 4.2);
+  }
+
+  updateHudReadouts();
+  renderSidePanel();
+}
+
+function skipBonusQuiz() {
+  if (!state.activeQuiz) return;
+  state.activeQuiz.answered = true;
+  state.activeQuiz = null;
+  renderSidePanel();
+}
+
 function updateHudReadouts() {
   if (!rootEl) return;
   const redTaken = state.redOrbs.filter((o) => o.taken).length;
   const ochTaken = state.ochreOrbs.filter((o) => o.taken).length;
+  const quizTaken = state.quizOrbs.filter((o) => o.taken).length;
 
   const scoreEl = rootEl.querySelector('#gr2-score');
   const redEl = rootEl.querySelector('#gr2-red');
   const ochEl = rootEl.querySelector('#gr2-och');
+  const quizEl = rootEl.querySelector('#gr2-quiz');
   if (scoreEl) scoreEl.textContent = String(state.score);
   if (redEl) redEl.textContent = `${redTaken}/${state.redOrbs.length}`;
   if (ochEl) ochEl.textContent = `${ochTaken}/${state.ochreOrbs.length}`;
+  if (quizEl) quizEl.textContent = `${quizTaken}/${state.quizOrbs.length}`;
 }
 
 function renderSidePanel() {
@@ -1909,6 +2294,35 @@ function renderSidePanel() {
 
   if (state.phase === 'loading') {
     slot.innerHTML = '';
+    return;
+  }
+
+  // Aktívna 1-otázková tyrkysová bonusová karta (priorita priamo v rohu, bez straty fullscreenu!)
+  if (state.activeQuiz) {
+    const q = state.activeQuiz;
+    const optsHtml = q.options.map((opt, i) => `
+      <button type="button" class="gr-side-tag gr-quiz-opt" data-quiz-idx="${i}">
+        <strong>${i + 1}.</strong>
+        <span>${opt.text}</span>
+      </button>
+    `).join('');
+
+    slot.innerHTML = `
+      <aside class="gr-corner-panel is-quiz">
+        <div class="gr-corner-head">
+          <span style="color: #4EC4B4;">? BONUSOVÁ OTÁZKA (+150 b)</span>
+          <button type="button" class="gr-mini-close" id="btn-gr2-quiz-skip" title="Preskočiť [Esc]">×</button>
+        </div>
+        <div class="gr-quiz-question">${q.question}</div>
+        <div class="gr-side-tag-list">${optsHtml}</div>
+        <div class="gr-corner-sub" style="margin-top: 8px;">Klávesy 1–3 · Za chybu nie je trest</div>
+      </aside>
+    `;
+
+    slot.querySelectorAll('[data-quiz-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => answerBonusQuiz(Number(btn.dataset.quizIdx)));
+    });
+    slot.querySelector('#btn-gr2-quiz-skip')?.addEventListener('click', skipBonusQuiz);
     return;
   }
 
@@ -1999,18 +2413,109 @@ function renderSidePanel() {
   });
 }
 
-function renderUI() {
+/**
+ * Vytvorí hlavný DOM skelet (vrátane #gr-arena-wrap) PRESNE RAZ pri mount().
+ * Pri prepínaní kôl sa #gr-arena-wrap NIKDY nenahrádza -> natívny FULLSCREEN nikdy nevypadne!
+ */
+function ensureShellMounted() {
+  if (!rootEl || state.shellMounted) return;
+  state.shellMounted = true;
+
+  rootEl.innerHTML = `
+    <div class="module-header">
+      <div class="module-title-group">
+        <h2>05 / GLYPH // ROLL 3.3</h2>
+        <p id="gr-header-sub">Načítavam kampaň…</p>
+      </div>
+      <div class="module-controls">
+        <div class="hud-strip">
+          <div class="hud-item">● ČERVENÉ<strong id="gr2-red">0/3</strong></div>
+          <div class="hud-item">● OKROVÉ<strong id="gr2-och">0/2</strong></div>
+          <div class="hud-item">? KVÍZ<strong id="gr2-quiz">0/2</strong></div>
+          <div class="hud-item">SKÓRE<strong id="gr2-score">0</strong></div>
+        </div>
+        <div class="segmented-bar" id="gr-lvl-tabs" role="group" aria-label="Kolá kampane"></div>
+        <button type="button" class="btn" id="btn-gr2-shuffle" title="Namieša úplne novú 5-kolovú kombináciu písiem a úloh">NOVÁ ZOSTAVA ↻</button>
+        <button type="button" class="btn" id="btn-gr2-fs">FULLSCREEN [F]</button>
+      </div>
+    </div>
+
+    <div class="gr-arena-wrap" id="gr-arena-wrap" style="background-color: ${PALETTES[state.paletteKey].bg};">
+      <canvas id="glyph-roll-canvas" class="gr-vector-canvas"></canvas>
+
+      <div id="gr-side-slot"></div>
+
+      <div class="gr-dock">
+        <div class="gr-dock-left" id="gr-dock-left"></div>
+        <div class="gr-dock-right">
+          <button type="button" class="btn" id="btn-gr2-pal" title="Prepína jemný (proti kinetóze) a stredný kontrast">KONTRAST: JEMNÝ</button>
+          <button type="button" class="btn" id="btn-gr2-reset" title="Reštart kola [R]">R</button>
+          <button type="button" class="btn" id="btn-gr2-fs-inner" title="Fullscreen [F]">⛶</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="press-inspector" style="margin-top: 14px;">
+      <div class="feedback-status">ZADANIE KOLA · ČERVENÉ = ANATÓMIA · OKROVÉ = VARIABILNÝ BONUS · ? TYRKYSOVÉ = RÝCHLA OTÁZKA (+150 b)</div>
+      <p class="feedback-note" id="gr-brief-text" style="font-size: 14px; margin-top: 6px;"></p>
+    </div>
+  `;
+
+  rootEl.querySelector('#btn-gr2-shuffle')?.addEventListener('click', startNewCampaign);
+  rootEl.querySelector('#btn-gr2-fs')?.addEventListener('click', toggleFullscreen);
+  rootEl.querySelector('#btn-gr2-fs-inner')?.addEventListener('click', toggleFullscreen);
+  rootEl.querySelector('#btn-gr2-reset')?.addEventListener('click', () => loadLevel(state.levelIdx, false));
+  rootEl.querySelector('#btn-gr2-pal')?.addEventListener('click', () => {
+    state.paletteKey = state.paletteKey === 'calm' ? 'medium' : 'calm';
+    syncLevelUI();
+  });
+}
+
+function bindHoldBtn(el, keyName) {
+  if (!el) return;
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[keyName] = true; });
+  const off = () => { keys[keyName] = false; };
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointerleave', off);
+  el.addEventListener('pointercancel', off);
+}
+
+/**
+ * Aktualizuje iba vnútorné ovládacie prvky bez prestavby #gr-arena-wrap (zachováva Fullscreen!).
+ */
+function syncLevelUI() {
   if (!rootEl) return;
+  ensureShellMounted();
+
   const lvl = getLevel();
+  if (!lvl) return;
+
+  const subEl = rootEl.querySelector('#gr-header-sub');
+  if (subEl) subEl.textContent = `${lvl.chapter} · 0${state.levelIdx + 1} / ${lvl.title}`;
+
+  const briefEl = rootEl.querySelector('#gr-brief-text');
+  if (briefEl) briefEl.textContent = lvl.brief;
+
+  const arenaEl = rootEl.querySelector('#gr-arena-wrap');
+  if (arenaEl) arenaEl.style.backgroundColor = PALETTES[state.paletteKey].bg;
+
+  const palBtn = rootEl.querySelector('#btn-gr2-pal');
+  if (palBtn) palBtn.textContent = `KONTRAST: ${PALETTES[state.paletteKey].name}`;
+
+  const tabsEl = rootEl.querySelector('#gr-lvl-tabs');
+  if (tabsEl) {
+    tabsEl.innerHTML = state.campaign.map((l, i) => `
+      <button type="button" class="seg-btn ${i === state.levelIdx ? 'is-active' : ''}" data-gr2-lvl="${i}">
+        0${i + 1}
+      </button>
+    `).join('');
+    tabsEl.querySelectorAll('[data-gr2-lvl]').forEach((b) => {
+      b.addEventListener('click', () => loadLevel(Number(b.dataset.gr2Lvl), false));
+    });
+  }
+
   const sl0 = state.slots[0];
   const showExtendedBtn = lvl.abilities.extended && (!sl0 || sl0.wdthSupported);
-
-  const lvlTabs = state.campaign.map((l, i) => `
-    <button type="button" class="seg-btn ${i === state.levelIdx ? 'is-active' : ''}" data-gr2-lvl="${i}">
-      0${i + 1}
-    </button>
-  `).join('');
-
   const kernControls = lvl.abilities.kerning
     ? `
       <div class="gr-micro-group">
@@ -2020,7 +2525,6 @@ function renderUI() {
       </div>
     `
     : '';
-
   const leadControls = lvl.abilities.leading
     ? `
       <div class="gr-micro-group">
@@ -2031,85 +2535,26 @@ function renderUI() {
     `
     : '';
 
-  const palName = PALETTES[state.paletteKey].name;
+  const dockLeft = rootEl.querySelector('#gr-dock-left');
+  if (dockLeft) {
+    dockLeft.innerHTML = `
+      <button type="button" class="btn" id="btn-gr2-rot-l">← DOĽAVA</button>
+      <button type="button" class="btn" id="btn-gr2-rot-r">DOPRAVA →</button>
+      ${showExtendedBtn ? '<button type="button" class="btn" id="btn-gr2-ext">EXTENDED WDTH [E]</button>' : ''}
+      ${lvl.abilities.bold ? '<button type="button" class="btn" id="btn-gr2-bold">BOLD + PRIECHOD [SPACE]</button>' : ''}
+      ${kernControls}
+      ${leadControls}
+    `;
 
-  rootEl.innerHTML = `
-    <div class="module-header">
-      <div class="module-title-group">
-        <h2>05 / GLYPH // ROLL 3.2</h2>
-        <p>${lvl.chapter} · 0${state.levelIdx + 1} / ${lvl.title}</p>
-      </div>
-      <div class="module-controls">
-        <div class="hud-strip">
-          <div class="hud-item">● ČERVENÉ<strong id="gr2-red">0/3</strong></div>
-          <div class="hud-item">● OKROVÉ<strong id="gr2-och">0/2</strong></div>
-          <div class="hud-item">SKÓRE<strong id="gr2-score">${state.score}</strong></div>
-        </div>
-        <div class="segmented-bar" role="group" aria-label="Kolá kampane">${lvlTabs}</div>
-        <button type="button" class="btn" id="btn-gr2-shuffle" title="Namieša úplne novú 5-kolovú kombináciu písiem a úloh">NOVÁ ZOSTAVA ↻</button>
-        <button type="button" class="btn" id="btn-gr2-fs">FULLSCREEN [F]</button>
-      </div>
-    </div>
-
-    <div class="gr-arena-wrap ${state.isPseudoFs ? 'is-pseudo-fs' : ''}" id="gr-arena-wrap" style="background-color: ${PALETTES[state.paletteKey].bg};">
-      <canvas id="glyph-roll-canvas" class="gr-vector-canvas"></canvas>
-
-      <div id="gr-side-slot"></div>
-
-      <div class="gr-dock">
-        <div class="gr-dock-left">
-          <button type="button" class="btn" id="btn-gr2-rot-l">← DOĽAVA</button>
-          <button type="button" class="btn" id="btn-gr2-rot-r">DOPRAVA →</button>
-          ${showExtendedBtn ? '<button type="button" class="btn" id="btn-gr2-ext">EXTENDED WDTH [E]</button>' : ''}
-          ${lvl.abilities.bold ? '<button type="button" class="btn" id="btn-gr2-bold">BOLD + PRIECHOD [SPACE]</button>' : ''}
-          ${kernControls}
-          ${leadControls}
-        </div>
-        <div class="gr-dock-right">
-          <button type="button" class="btn" id="btn-gr2-pal" title="Prepína jemný (proti kinetóze) a stredný kontrast">KONTRAST: ${palName}</button>
-          <button type="button" class="btn" id="btn-gr2-reset">R</button>
-          <button type="button" class="btn" id="btn-gr2-fs-inner">⛶</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="press-inspector" style="margin-top: 14px;">
-      <div class="feedback-status">ZADANIE KOLA · PRAVÉ VARIABILNÉ FONTY + AUTO-KALIBRÁCIA MOSTOV</div>
-      <p class="feedback-note" style="font-size: 14px; margin-top: 6px;">${lvl.brief}</p>
-    </div>
-  `;
-
-  rootEl.querySelectorAll('[data-gr2-lvl]').forEach((b) => {
-    b.addEventListener('click', () => loadLevel(Number(b.dataset.gr2Lvl), false));
-  });
-
-  rootEl.querySelector('#btn-gr2-shuffle')?.addEventListener('click', startNewCampaign);
-  rootEl.querySelector('#btn-gr2-fs')?.addEventListener('click', toggleFullscreen);
-  rootEl.querySelector('#btn-gr2-fs-inner')?.addEventListener('click', toggleFullscreen);
-  rootEl.querySelector('#btn-gr2-reset')?.addEventListener('click', () => loadLevel(state.levelIdx, false));
-  rootEl.querySelector('#btn-gr2-pal')?.addEventListener('click', () => {
-    state.paletteKey = state.paletteKey === 'calm' ? 'medium' : 'calm';
-    renderUI();
-    resizeCanvas();
-  });
-  rootEl.querySelector('#btn-gr2-k-minus')?.addEventListener('click', () => adjustKerning(-20));
-  rootEl.querySelector('#btn-gr2-k-plus')?.addEventListener('click', () => adjustKerning(20));
-  rootEl.querySelector('#btn-gr2-l-minus')?.addEventListener('click', () => adjustLeading(-20));
-  rootEl.querySelector('#btn-gr2-l-plus')?.addEventListener('click', () => adjustLeading(20));
-
-  const bindHold = (sel, keyName) => {
-    const el = rootEl.querySelector(sel);
-    if (!el) return;
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[keyName] = true; });
-    const off = () => { keys[keyName] = false; };
-    el.addEventListener('pointerup', off);
-    el.addEventListener('pointerleave', off);
-    el.addEventListener('pointercancel', off);
-  };
-  bindHold('#btn-gr2-rot-l', 'left');
-  bindHold('#btn-gr2-rot-r', 'right');
-  bindHold('#btn-gr2-ext', 'extended');
-  bindHold('#btn-gr2-bold', 'bold');
+    bindHoldBtn(dockLeft.querySelector('#btn-gr2-rot-l'), 'left');
+    bindHoldBtn(dockLeft.querySelector('#btn-gr2-rot-r'), 'right');
+    bindHoldBtn(dockLeft.querySelector('#btn-gr2-ext'), 'extended');
+    bindHoldBtn(dockLeft.querySelector('#btn-gr2-bold'), 'bold');
+    dockLeft.querySelector('#btn-gr2-k-minus')?.addEventListener('click', () => adjustKerning(-20));
+    dockLeft.querySelector('#btn-gr2-k-plus')?.addEventListener('click', () => adjustKerning(20));
+    dockLeft.querySelector('#btn-gr2-l-minus')?.addEventListener('click', () => adjustLeading(-20));
+    dockLeft.querySelector('#btn-gr2-l-plus')?.addEventListener('click', () => adjustLeading(20));
+  }
 
   updateHudReadouts();
   renderSidePanel();
@@ -2135,6 +2580,8 @@ function stopLoop() {
 export function mount(container, ctx) {
   rootEl = container;
   context = ctx;
+  state.shellMounted = false;
+  state.activeQuiz = null;
   keys.left = false;
   keys.right = false;
   keys.bold = false;
@@ -2143,6 +2590,15 @@ export function mount(container, ctx) {
   kd = (e) => {
     const lvl = getLevel();
     if (!lvl) return;
+
+    // Rýchle odpovedanie klávesmi 1–3 pri otvorenej kvízovej guličke (?)
+    if (state.activeQuiz) {
+      if (e.key === '1') { e.preventDefault(); answerBonusQuiz(0); return; }
+      if (e.key === '2') { e.preventDefault(); answerBonusQuiz(1); return; }
+      if (e.key === '3') { e.preventDefault(); answerBonusQuiz(2); return; }
+      if (e.key === 'Escape') { e.preventDefault(); skipBonusQuiz(); return; }
+      return;
+    }
 
     if (e.altKey) {
       if (e.key === 'ArrowLeft' && lvl.abilities.kerning) { e.preventDefault(); adjustKerning(-20); return; }
@@ -2206,6 +2662,7 @@ export function mount(container, ctx) {
   window.addEventListener('resize', resizeHandler);
   document.addEventListener('fullscreenchange', fsHandler);
 
+  ensureShellMounted();
   startLoop();
   startNewCampaign();
 }
@@ -2213,6 +2670,8 @@ export function mount(container, ctx) {
 export function unmount() {
   stopLoop();
   loadToken += 1;
+  state.shellMounted = false;
+  state.activeQuiz = null;
   if (kd) window.removeEventListener('keydown', kd);
   if (ku) window.removeEventListener('keyup', ku);
   if (resizeHandler) window.removeEventListener('resize', resizeHandler);
