@@ -1,23 +1,20 @@
 /**
- * MODUL 05: GLYPH // ROLL 2.0
+ * MODUL 05: GLYPH // ROLL 2.1
  * Vektorovo ostrá fullscreen fyzikálna typografická hra (3 kapitoly: Znak → Slovo → Sadzba).
  *
- * Kľúčové mechaniky:
- * - Čistý vektorový render reálnych fontov na HiDPI plátno (žiadne rozpixelovanie ani pri 300 % zoome).
- * - Fyzika na skrytom 420×420 Chamfer Distance Fielde pre každý znak samostatne (podpora živého kerningu a prekladu).
- * - 3 typy guličiek:
- *     1) Červené (povinné anatomické uzly — pri 2/3 odomknú Tagovaciu diagnostiku)
- *     2) Okrové (bonusové mimo obrys — dosiahnuteľné cez Extended [E] alebo Bold Boost [SPACE])
- *     3) Čierne rizikové (hazard — pri náraze v rýchlosti odrazia guličku a strhnú body)
- * - Kapitola 1: Anatómia (najskôr objavovanie s popisom, potom hľadanie naslepo)
- * - Kapitola 2: Slovo (Alt + ←/→ alebo Q/W mení kerning do mínusu s 10 s odpočtom návratu)
- * - Kapitola 3: Sadzba (Alt + ↑/↓ alebo Q/W mení preklad riadkov / leading s 10 s odpočtom návratu)
- * - Tagovací terminál: feedback štýlu Mastermind („2 z 3 sedia“).
+ * Opravy & vylepšenia v2.1:
+ * - Správny smer pohybu: šípka vpravo [→] posúva guličku po obvode doprava, [←] doľava.
+ * - Plný obojstranný Signed Distance Field (SDF) + plynulá interpolácia Regular↔Bold
+ *   + spriahnutie pozície guličky pri sťahovaní Extended + poistka proti úniku mimo tvar.
+ * - Nulové trasenie kamery a nulové strobo blikanie v úzkych krkoch alebo pri hazardoch.
+ * - Ešte výraznejší makro-zoom (skutočný abstraktný fragment) + jemný smerový kompas na hrane.
+ * - Rohový bočný panel diagnostiky: po 2/3 červených bodov sa rovno vysunie na boku obrazovky
+ *   bez modálneho okna, takže môžeš ďalej otáčať písmom a overovať tagy za chodu.
  */
 
 const MASK_N = 420;
 const HALF_N = MASK_N / 2;
-const BALL_R = 7.0;
+const BALL_R = 5.4;
 
 const LEVELS = [
   // =========================================================================
@@ -30,11 +27,11 @@ const LEVELS = [
     fontName: 'Inter Bold',
     category: 'Monolineárny neogrotesk',
     mode: 'single',
-    anatomyBlind: false, // objavovanie — názvy sa odhaľujú hneď po dotknutí
+    anatomyBlind: false,
     abilities: { extended: true, bold: false, kerning: false, leading: false },
     hazardCount: 0,
-    zoom: 2.35,
-    brief: 'Otáčaj písmom [← →] a preskúmaj jeho tvar. Drž [E] Extended, aby sa písmeno roztiahlo po okrovú guličku mimo obrys. Po 2/3 červených bodov stlač [T] Diagnostika.',
+    zoom: 3.75,
+    brief: 'Otáčaj písmom [← →] a preskúmaj fragment tvaru. Drž [E] Extended, aby písmeno dosiahlo na okrový bonus mimo obrys. Po 2/3 červených bodov sa v pravom rohu rovno vysunú tagy.',
     slots: [
       { id: 's0', char: 'S', fontWeight: 700, fontSize: 310, fontFamily: '"Inter", sans-serif', strokeBoost: 14, baseX: 0, baseY: 0 }
     ],
@@ -63,8 +60,8 @@ const LEVELS = [
     anatomyBlind: false,
     abilities: { extended: true, bold: true, kerning: false, leading: false },
     hazardCount: 2,
-    zoom: 2.45,
-    brief: 'Pozor na tmavé pulzujúce rizikové guličky — v rýchlosti ťa odrazia. Využi [SPACE] Bold Boost pri úzkom krku a [E] Extended pre okrový bonus.',
+    zoom: 3.85,
+    brief: 'Pozor na tmavé rizikové body — v rýchlosti ťa odrazia. V úzkom krku použi [SPACE] Bold Boost a na okrový bonus mimo obrys podrž [E] Extended.',
     slots: [
       { id: 's0', char: 'g', fontWeight: 500, fontSize: 300, fontFamily: '"EB Garamond", Georgia, serif', strokeBoost: 18, baseX: 0, baseY: 0 }
     ],
@@ -90,13 +87,13 @@ const LEVELS = [
     fontName: 'Bodoni Moda',
     category: 'Klasicistická antikva (Didone)',
     mode: 'single',
-    anatomyBlind: true, // Hráč dostane názvy anatomických častí a hľadá ich sám!
+    anatomyBlind: true,
     abilities: { extended: true, bold: true, kerning: false, leading: false },
     hazardCount: 2,
-    zoom: 2.45,
-    brief: 'Vlasové ťahy ťa nepustia bez [SPACE] Bold Boostu! Názvy častí sú teraz skryté — nájdi ich podľa tvaru a po 2/3 odomkni diagnostiku [T].',
+    zoom: 3.85,
+    brief: 'Vlasové ťahy ťa nepustia bez [SPACE] Bold Boostu! Názvy častí hľadáš podľa tvaru — po 2/3 sa v pravom rohu vysunie diagnostika.',
     slots: [
-      { id: 's0', char: 'R', fontWeight: 600, fontSize: 305, fontFamily: '"Bodoni Moda", serif', strokeBoost: 20, baseX: 0, baseY: 0 }
+      { id: 's0', char: 'R', fontWeight: 600, fontSize: 305, fontFamily: '"Bodoni Moda", serif', strokeBoost: 22, baseX: 0, baseY: 0 }
     ],
     spawnAnchor: { slot: 0, rx: -0.45, ry: 0.72 },
     anatomyTargets: [
@@ -127,11 +124,11 @@ const LEVELS = [
     anatomyBlind: true,
     abilities: { extended: true, bold: true, kerning: true, leading: false },
     hazardCount: 2,
-    zoom: 2.05,
+    zoom: 3.15,
     kernMin: -180,
     kernMax: 40,
-    kernScalePx: 0.48, // 100 em-jednotiek = 48 px posun
-    brief: 'Začínaš v ľavom znaku. Stiahni KERNING do mínusu cez [Alt + ←] (alebo Q / tlačidlo −20), kým sa šikmé ramená nespoja! Máš 10 s prejsť do druhého písmena skôr, než odskočia späť.',
+    kernScalePx: 0.48,
+    brief: 'Stiahni KERNING do mínusu cez [Alt + ←] (alebo Q / tlačidlo −20), kým sa šikmé ramená nespoja! Máš 10 s prejsť do druhého znaku skôr, než odskočia späť.',
     slots: [
       { id: 's0', char: 'A', fontWeight: 600, fontSize: 280, fontFamily: '"Playfair Display", serif', strokeBoost: 16, baseX: -112, baseY: 0 },
       { id: 's1', char: 'V', fontWeight: 600, fontSize: 280, fontFamily: '"Playfair Display", serif', strokeBoost: 16, baseX: 112, baseY: 0 }
@@ -165,11 +162,11 @@ const LEVELS = [
     anatomyBlind: true,
     abilities: { extended: true, bold: true, kerning: false, leading: true },
     hazardCount: 3,
-    zoom: 1.95,
+    zoom: 3.05,
     leadMin: -140,
     leadMax: 40,
     leadScalePx: 0.56,
-    brief: 'Dva riadky sadzby nad sebou. Zníž PREKLAD RIADKOV cez [Alt + ↑] (alebo Q / tlačidlo −20), kým dolný doťah horného riadku nenarazí na spodný riadok! Máš 10 s prejsť dole.',
+    brief: 'Dva riadky sadzby nad sebou. Zníž PREKLAD RIADKOV cez [Alt + ↑] (alebo Q / −20), kým dolný doťah horného riadku nespojí cestu na spodný riadok! Máš 10 s prejsť dole.',
     slots: [
       { id: 's0', char: 'p', fontWeight: 700, fontSize: 235, fontFamily: '"Libre Baskerville", Georgia, serif', strokeBoost: 15, baseX: 0, baseY: -124 },
       { id: 's1', char: 'H', fontWeight: 700, fontSize: 235, fontFamily: '"Libre Baskerville", Georgia, serif', strokeBoost: 15, baseX: 0, baseY: 124 }
@@ -204,32 +201,31 @@ const keys = { left: false, right: false, bold: false, extended: false };
 
 let state = {
   levelIdx: 0,
-  phase: 'playing', // 'playing' | 'diagnose' | 'won' | 'all_won'
+  phase: 'playing', // 'playing' | 'won' | 'all_won'
   isPseudoFs: false,
+  diagCollapsed: false,
   theta: 0,
   omega: 0,
-  zoomCur: 2.35,
-  zoomTarget: 2.35,
+  zoomCur: 3.75,
+  zoomTarget: 3.75,
   extFactor: 1.0,
   boldAmount: 0.0,
   boldEnergy: 100,
 
-  // Kerning & Leading (Kapitola 2 & 3)
   kernEm: 0,
-  kernTimer: 0, // 10.0 -> 0.0
+  kernTimer: 0,
   leadEm: 0,
   leadTimer: 0,
 
-  slots: [], // runtime slots with SDFs, metrics, curX, curY
-  ball: { x: 0, y: 0, vx: 0, vy: 0, ownerIdx: 0, invuln: 0 },
-  redOrbs: [],    // { id, slotIdx, lx, ly, label, taken, revealTimer }
-  ochreOrbs: [],  // { id, slotIdx, lx, ly, taken }
-  hazards: [],    // { id, slotIdx, lx, ly, phase }
+  slots: [],
+  ball: { x: 0, y: 0, vx: 0, vy: 0, ownerIdx: 0, invuln: 0, safeX: 0, safeY: 0 },
+  redOrbs: [],
+  ochreOrbs: [],
+  hazards: [],
 
   pickedTags: [],
   diagMessage: '',
   diagTries: 0,
-  shake: 0,
   toast: '',
   toastTimer: 0,
   score: 0,
@@ -237,13 +233,15 @@ let state = {
 };
 
 // ===========================================================================
-// SDF & GEOMETRIA REÁLNEHO FONTU
+// SKUTOČNÝ OBOJSTRANNÝ SIGNED DISTANCE FIELD (INSIDE > 0, OUTSIDE < 0)
 // ===========================================================================
 
-function computeChamferSDF(bin, N) {
+function computeUnsignedChamfer(bin, N, targetVal) {
   const INF = 1e6;
   const d = new Float32Array(N * N);
-  for (let i = 0; i < N * N; i += 1) d[i] = bin[i] ? INF : 0;
+  for (let i = 0; i < N * N; i += 1) {
+    d[i] = bin[i] === targetVal ? INF : 0;
+  }
 
   for (let y = 1; y < N - 1; y += 1) {
     const row = y * N;
@@ -285,13 +283,27 @@ function computeChamferSDF(bin, N) {
   return d;
 }
 
+function computeSignedDistanceField(bin, N) {
+  const inside = computeUnsignedChamfer(bin, N, 1);
+  const outside = computeUnsignedChamfer(bin, N, 0);
+  const sdf = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i += 1) {
+    sdf[i] = bin[i] ? inside[i] : -outside[i];
+  }
+  return sdf;
+}
+
 function sampleSDFGrid(sdf, lx, ly) {
-  // lx, ly sú v centrovaných lokálnych súradniciach [-HALF_N .. +HALF_N]
   const x = lx + HALF_N;
   const y = ly + HALF_N;
+  if (x < 1 || y < 1 || x >= MASK_N - 2 || y >= MASK_N - 2) {
+    // Mimo okraja masky vráť hladkú zápornú vzdialenosť k stredu, aby gradient vždy viedol späť dnu
+    const dx = Math.max(0, 1 - x, x - (MASK_N - 2));
+    const dy = Math.max(0, 1 - y, y - (MASK_N - 2));
+    return -120 - Math.hypot(dx, dy);
+  }
   const ix = Math.floor(x);
   const iy = Math.floor(y);
-  if (ix < 1 || iy < 1 || ix >= MASK_N - 2 || iy >= MASK_N - 2) return 0;
   const fx = x - ix;
   const fy = y - iy;
   const i00 = sdf[iy * MASK_N + ix];
@@ -356,7 +368,7 @@ function buildSlotRuntime(slotDef) {
     }
 
     return {
-      sdf: computeChamferSDF(bin, MASK_N),
+      sdf: computeSignedDistanceField(bin, MASK_N),
       baselineOffset,
       bbox: {
         minX: minX - HALF_N,
@@ -403,7 +415,7 @@ function snapInsideSlot(slot, rx, ry, useBoldForNav) {
   for (let y = Math.floor(minY) + 4; y <= Math.ceil(maxY) - 4; y += 3) {
     for (let x = Math.floor(minX) + 4; x <= Math.ceil(maxX) - 4; x += 3) {
       const d = sampleSDFGrid(sdf, x, y);
-      if (d >= BALL_R + 1.8) {
+      if (d >= BALL_R + 2.2) {
         const dist = Math.hypot(x - tx, y - ty);
         if (dist < bestScore) {
           bestScore = dist;
@@ -416,7 +428,6 @@ function snapInsideSlot(slot, rx, ry, useBoldForNav) {
 }
 
 function findOchreOrbOutsideSlot(slot, avoidPoints) {
-  // Nájdeme body TESNE MIMO normálneho obrysu (sdfReg == 0), ale VNÚTRI pri Extended (ext = 1.32)!
   const EXT = 1.32;
   const { minX, maxX, minY, maxY } = slot.bbox;
   const candidates = [];
@@ -424,9 +435,9 @@ function findOchreOrbOutsideSlot(slot, avoidPoints) {
   for (let y = Math.floor(minY) + 18; y <= Math.ceil(maxY) - 18; y += 6) {
     for (let x = Math.floor(minX * EXT) + 6; x <= Math.ceil(maxX * EXT) - 6; x += 6) {
       const dReg = sampleSDFGrid(slot.sdfReg, x, y);
-      if (dReg > 0.5) continue; // musí byť mimo normálneho písmena!
+      if (dReg > -2.0) continue; // musí byť jasne mimo normálneho obrysu
       const dExt = sampleSDFGrid(slot.sdfReg, x / EXT, y);
-      if (dExt >= BALL_R + 2.8) {
+      if (dExt >= BALL_R + 3.0) {
         const tooClose = avoidPoints.some((p) => Math.hypot(p.lx - x, p.ly - y) < 55);
         if (!tooClose) {
           candidates.push({ lx: x, ly: y, clearance: dExt });
@@ -436,7 +447,6 @@ function findOchreOrbOutsideSlot(slot, avoidPoints) {
   }
 
   if (candidates.length === 0) return [];
-  // Vyberieme 2 rozostúpené body (jeden naľavo/hore, jeden napravo/dole)
   candidates.sort((a, b) => b.clearance - a.clearance);
   const picked = [candidates[0]];
   for (let i = 1; i < candidates.length && picked.length < 2; i += 1) {
@@ -455,8 +465,8 @@ function findHazardsInSlot(slot, count, avoidPoints, useBold) {
   for (let y = Math.floor(minY) + 14; y <= Math.ceil(maxY) - 14; y += 8) {
     for (let x = Math.floor(minX) + 14; x <= Math.ceil(maxX) - 14; x += 8) {
       const d = sampleSDFGrid(sdf, x, y);
-      if (d >= BALL_R + 4.5) {
-        const safeDist = avoidPoints.every((p) => Math.hypot(p.lx - x, p.ly - y) > 54);
+      if (d >= BALL_R + 5.5) {
+        const safeDist = avoidPoints.every((p) => Math.hypot(p.lx - x, p.ly - y) > 58);
         if (safeDist) cands.push({ lx: x, ly: y, d });
       }
     }
@@ -464,7 +474,7 @@ function findHazardsInSlot(slot, count, avoidPoints, useBold) {
   cands.sort((a, b) => b.d - a.d);
   const out = [];
   for (let i = 0; i < cands.length && out.length < count; i += 1) {
-    const ok = out.every((h) => Math.hypot(h.lx - cands[i].lx, h.ly - cands[i].ly) > 85);
+    const ok = out.every((h) => Math.hypot(h.lx - cands[i].lx, h.ly - cands[i].ly) > 88);
     if (ok) out.push({ lx: cands[i].lx, ly: cands[i].ly, phase: i * 1.9 });
   }
   return out;
@@ -487,6 +497,7 @@ function loadLevel(idx, resetScore = false) {
   if (resetScore) state.score = 0;
   state.levelIdx = idx;
   state.phase = 'playing';
+  state.diagCollapsed = false;
 
   const lvl = getLevel();
   state.theta = 0;
@@ -503,7 +514,6 @@ function loadLevel(idx, resetScore = false) {
   state.pickedTags = [];
   state.diagMessage = '';
   state.diagTries = 0;
-  state.shake = 0;
   state.elapsed = 0;
   state.toast = '';
   state.toastTimer = 0;
@@ -512,17 +522,21 @@ function loadLevel(idx, resetScore = false) {
 
   const useBold = lvl.abilities.bold;
   const spawnSlot = state.slots[lvl.spawnAnchor.slot];
-  const sp = snapInsideSlot(spawnSlot, lvl.spawnAnchor.rx, lvl.spawnAnchor.ry, useBold);
+  // Štart vždy v bezpečnom bode normálneho rezu
+  const sp = snapInsideSlot(spawnSlot, lvl.spawnAnchor.rx, lvl.spawnAnchor.ry, false);
+  const bx = spawnSlot.curX + sp.lx;
+  const by = spawnSlot.curY + sp.ly;
   state.ball = {
-    x: spawnSlot.curX + sp.lx,
-    y: spawnSlot.curY + sp.ly,
+    x: bx,
+    y: by,
     vx: 0,
     vy: 0,
     ownerIdx: lvl.spawnAnchor.slot,
-    invuln: 0
+    invuln: 0,
+    safeX: bx,
+    safeY: by
   };
 
-  // Červené povinné anatomické uzly
   state.redOrbs = lvl.anatomyTargets.map((t) => {
     const sl = state.slots[t.slot];
     const snapped = snapInsideSlot(sl, t.rx, t.ry, useBold);
@@ -537,7 +551,6 @@ function loadLevel(idx, resetScore = false) {
     };
   });
 
-  // Okrové bonusové guličky MIMO normálny obrys (chytíš cez Extended!)
   state.ochreOrbs = [];
   if (lvl.abilities.extended) {
     const primarySlot = state.slots[0];
@@ -548,7 +561,6 @@ function loadLevel(idx, resetScore = false) {
     });
   }
 
-  // Rizikové čierne guličky
   state.hazards = [];
   if (lvl.hazardCount > 0) {
     const perSlot = Math.max(1, Math.ceil(lvl.hazardCount / state.slots.length));
@@ -580,12 +592,7 @@ function adjustKerning(deltaEm) {
   const next = Math.max(lvl.kernMin, Math.min(lvl.kernMax, state.kernEm + deltaEm));
   if (next === state.kernEm) return;
   state.kernEm = next;
-  if (state.kernEm !== 0) {
-    state.kernTimer = 10.0;
-  } else {
-    state.kernTimer = 0;
-  }
-  updateHudReadouts();
+  state.kernTimer = state.kernEm !== 0 ? 10.0 : 0;
 }
 
 function adjustLeading(deltaEm) {
@@ -594,19 +601,13 @@ function adjustLeading(deltaEm) {
   const next = Math.max(lvl.leadMin, Math.min(lvl.leadMax, state.leadEm + deltaEm));
   if (next === state.leadEm) return;
   state.leadEm = next;
-  if (state.leadEm !== 0) {
-    state.leadTimer = 10.0;
-  } else {
-    state.leadTimer = 0;
-  }
-  updateHudReadouts();
+  state.leadTimer = state.leadEm !== 0 ? 10.0 : 0;
 }
 
 function updateSlotPositions(dt) {
   const lvl = getLevel();
   const prevPositions = state.slots.map((s) => ({ x: s.curX, y: s.curY }));
 
-  // 10s odpočet pre kerning
   if (lvl.abilities.kerning && state.kernTimer > 0) {
     state.kernTimer = Math.max(0, state.kernTimer - dt);
     if (state.kernTimer === 0) {
@@ -615,7 +616,6 @@ function updateSlotPositions(dt) {
     }
   }
 
-  // 10s odpočet pre preklad riadkov
   if (lvl.abilities.leading && state.leadTimer > 0) {
     state.leadTimer = Math.max(0, state.leadTimer - dt);
     if (state.leadTimer === 0) {
@@ -624,7 +624,6 @@ function updateSlotPositions(dt) {
     }
   }
 
-  // Plynulé dobiehanie cieľovej polohy každého znaku
   const lerpRate = Math.min(1, dt * 9);
   state.slots.forEach((sl, idx) => {
     let targetX = sl.baseX;
@@ -643,30 +642,34 @@ function updateSlotPositions(dt) {
     sl.curY += (targetY - sl.curY) * lerpRate;
   });
 
-  // Gulička sa vezie spolu so znakom, v ktorom sa práve nachádza!
   const owner = state.slots[state.ball.ownerIdx];
   const prev = prevPositions[state.ball.ownerIdx];
   if (owner && prev) {
-    state.ball.x += owner.curX - prev.x;
-    state.ball.y += owner.curY - prev.y;
+    const dx = owner.curX - prev.x;
+    const dy = owner.curY - prev.y;
+    state.ball.x += dx;
+    state.ball.y += dy;
+    state.ball.safeX += dx;
+    state.ball.safeY += dy;
   }
 }
 
 // ===========================================================================
-// FYZIKA GULIČKY NAD ZJEDNOTENÝM SDF (UNION)
+// FYZIKA GULIČKY S OBOJSTRANNÝM SDF (NEPREPUSTNÉ STENY, BEZ TRASENIA)
 // ===========================================================================
 
-function sampleWorldSDF(wx, wy) {
-  const useBold = state.boldAmount > 0.35;
-  const ext = state.extFactor;
-  let bestD = 0;
+function sampleWorldSDF(wx, wy, customBold = state.boldAmount, customExt = state.extFactor) {
+  let bestD = -1e6;
   let bestIdx = state.ball.ownerIdx;
 
   for (let i = 0; i < state.slots.length; i += 1) {
     const sl = state.slots[i];
-    const lx = (wx - sl.curX) / ext;
+    const lx = (wx - sl.curX) / customExt;
     const ly = wy - sl.curY;
-    const d = sampleSDFGrid(useBold ? sl.sdfBold : sl.sdfReg, lx, ly);
+    const dReg = sampleSDFGrid(sl.sdfReg, lx, ly);
+    const dBold = sampleSDFGrid(sl.sdfBold, lx, ly);
+    // Plynulá interpolácia SDF bez skokového blikania!
+    const d = dReg + (dBold - dReg) * customBold;
     if (d > bestD) {
       bestD = d;
       bestIdx = i;
@@ -678,98 +681,128 @@ function sampleWorldSDF(wx, wy) {
 function stepPhysics(dt) {
   const lvl = getLevel();
 
-  // Plynulé zoomovanie (napr. pri odhalení na konci levelu)
-  state.zoomCur += (state.zoomTarget - state.zoomCur) * Math.min(1, dt * 4.5);
+  state.zoomCur += (state.zoomTarget - state.zoomCur) * Math.min(1, dt * 4.2);
   if (state.toastTimer > 0) state.toastTimer = Math.max(0, state.toastTimer - dt);
-  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 2.5);
 
   if (state.phase !== 'playing') return;
 
   state.elapsed += dt;
   updateSlotPositions(dt);
 
-  // Otáčanie písmena šípkami ← →
-  const targetOmega = (keys.left ? 2.15 : 0) + (keys.right ? -2.15 : 0);
+  // OPRAVA 1: Šípka VPRAVO (+2.15) otáča písmeno v smere hod. ručičiek -> pravá strana klesá -> gulička sa kotúľa DOPRAVA!
+  const targetOmega = (keys.right ? 2.15 : 0) + (keys.left ? -2.15 : 0);
   state.omega += (targetOmega - state.omega) * Math.min(1, dt * 11);
   state.theta += state.omega * dt;
 
-  // Extended [E]
+  // Extended [E] — pri sťahovaní písmena sa gulička plynulo vezie dovnútra spolu s ním, aby nikdy nevypadla von!
+  const prevExt = state.extFactor;
   const wantExt = lvl.abilities.extended && keys.extended;
   const targetExt = wantExt ? 1.32 : 1.0;
   state.extFactor += (targetExt - state.extFactor) * Math.min(1, dt * 10);
+  if (Math.abs(state.extFactor - prevExt) > 1e-6) {
+    const owner = state.slots[state.ball.ownerIdx];
+    if (owner) {
+      const ratio = state.extFactor / prevExt;
+      state.ball.x = owner.curX + (state.ball.x - owner.curX) * ratio;
+      state.ball.safeX = owner.curX + (state.ball.safeX - owner.curX) * ratio;
+    }
+  }
 
-  // Bold Boost [SPACE]
-  const wantBold = lvl.abilities.bold && keys.bold && state.boldEnergy > 4;
+  // Bold Boost [SPACE] — v úzkom vlasovom krku nenechá písmeno zovrieť guličku kmitaním
+  const wantBold = lvl.abilities.bold && keys.bold && state.boldEnergy > 2;
   if (wantBold) {
-    state.boldAmount += (1 - state.boldAmount) * Math.min(1, dt * 14);
-    state.boldEnergy = Math.max(0, state.boldEnergy - dt * 32);
+    state.boldAmount += (1 - state.boldAmount) * Math.min(1, dt * 12);
+    state.boldEnergy = Math.max(0, state.boldEnergy - dt * 28);
   } else {
-    state.boldAmount += (0 - state.boldAmount) * Math.min(1, dt * 12);
+    const nextBold = state.boldAmount + (0 - state.boldAmount) * Math.min(1, dt * 10);
+    // Ak gulička sedí priamo v úzkom krku, kde by sa v Regular nezmestila, drž minimálny lokálny vankúš bez trasenia
+    const dAtNext = sampleWorldSDF(state.ball.x, state.ball.y, nextBold, state.extFactor).d;
+    if (dAtNext >= BALL_R - 0.8 || nextBold >= state.boldAmount) {
+      state.boldAmount = nextBold;
+    } else {
+      state.boldAmount = Math.max(nextBold, state.boldAmount - dt * 0.45);
+    }
     state.boldEnergy = Math.min(100, state.boldEnergy + dt * 24);
   }
 
   const b = state.ball;
   if (b.invuln > 0) b.invuln = Math.max(0, b.invuln - dt);
 
-  // Gravitácia v súradniciach otočeného písmena
-  const G = 470;
+  // Gravitácia v lokálnych súradniciach otočeného písmena
+  const G = 450;
   const gx = Math.sin(state.theta) * G;
   const gy = Math.cos(state.theta) * G;
 
-  const substeps = 6;
+  const substeps = 8;
   const h = dt / substeps;
 
   for (let s = 0; s < substeps; s += 1) {
     b.vx += gx * h;
     b.vy += gy * h;
 
-    const damp = Math.pow(0.985, h * 60);
+    const damp = Math.pow(0.984, h * 60);
     b.vx *= damp;
     b.vy *= damp;
 
+    // Limit rýchlosti proti tunelovaniu cez tenké steny
     const spd = Math.hypot(b.vx, b.vy);
-    if (spd > 310) {
-      b.vx = (b.vx / spd) * 310;
-      b.vy = (b.vy / spd) * 310;
+    if (spd > 260) {
+      b.vx = (b.vx / spd) * 260;
+      b.vy = (b.vy / spd) * 260;
     }
 
     b.x += b.vx * h;
     b.y += b.vy * h;
 
-    const res = sampleWorldSDF(b.x, b.y);
-    if (res.d > 0) b.ownerIdx = res.ownerIdx;
+    // Iteratívna projekcia pozdĺž obojstranného Signed Distance Fieldu (max 4 jemné kroky -> nulové úniky aj nulové kmitanie)
+    for (let iter = 0; iter < 4; iter += 1) {
+      const res = sampleWorldSDF(b.x, b.y);
+      if (res.d > 0) b.ownerIdx = res.ownerIdx;
+      if (res.d >= BALL_R) break;
 
-    if (res.d < BALL_R) {
-      const eps = 1.4;
+      const eps = 1.25;
       const nxRaw = sampleWorldSDF(b.x + eps, b.y).d - sampleWorldSDF(b.x - eps, b.y).d;
       const nyRaw = sampleWorldSDF(b.x, b.y + eps).d - sampleWorldSDF(b.x, b.y - eps).d;
       const len = Math.hypot(nxRaw, nyRaw);
-      if (len > 0.0001) {
+
+      if (len > 0.22) {
         const nx = nxRaw / len;
         const ny = nyRaw / len;
         const pen = BALL_R - res.d;
-        b.x += nx * pen;
-        b.y += ny * pen;
+        // Mäkký relaxačný koeficient 0.72 úplne eliminuje mikrokmitanie v rohoch!
+        b.x += nx * Math.min(pen * 0.72, 2.2);
+        b.y += ny * Math.min(pen * 0.72, 2.2);
 
-        const vn = b.vx * nx + b.vy * ny;
-        if (vn < 0) {
-          b.vx -= (1 + 0.16) * vn * nx;
-          b.vy -= (1 + 0.16) * vn * ny;
+        if (iter === 0) {
+          const vn = b.vx * nx + b.vy * ny;
+          if (vn < 0) {
+            b.vx -= (1 + 0.12) * vn * nx;
+            b.vy -= (1 + 0.12) * vn * ny;
+          }
         }
       } else {
-        // Záchranné vtiahnutie späť k stredu aktuálneho znaku pri náhlom stiahnutí Extended/Kerningu
-        const sl = state.slots[b.ownerIdx];
-        const dx = sl.curX - b.x;
-        const dy = sl.curY - b.y;
-        const dl = Math.hypot(dx, dy) || 1;
-        b.x += (dx / dl) * 3;
-        b.y += (dy / dl) * 3;
+        // Mediálna os úzkeho ťahu (stlačená z oboch strán) -> pokojné utlmenie bez kmitania
+        b.vx *= 0.85;
+        b.vy *= 0.85;
+        break;
       }
+    }
+
+    // Absolútna poistka: ak by sa gulička dostala za vonkajší obrys (d < 1.2), vráti sa na posledný bezpečný bod
+    const finalCheck = sampleWorldSDF(b.x, b.y);
+    if (finalCheck.d >= BALL_R * 0.75) {
+      b.safeX = b.x;
+      b.safeY = b.y;
+    } else if (finalCheck.d < 1.0) {
+      b.x = b.safeX;
+      b.y = b.safeY;
+      b.vx *= -0.15;
+      b.vy *= -0.15;
     }
   }
 
   // 1. Zber červených anatomických uzlov
-  let unlockedNow = false;
+  const unlockedBefore = canDiagnose();
   const takenBefore = state.redOrbs.filter((o) => o.taken).length;
   state.redOrbs.forEach((orb) => {
     if (orb.revealTimer > 0) orb.revealTimer = Math.max(0, orb.revealTimer - dt);
@@ -777,29 +810,32 @@ function stepPhysics(dt) {
     const sl = state.slots[orb.slotIdx];
     const ox = sl.curX + orb.lx * state.extFactor;
     const oy = sl.curY + orb.ly;
-    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 10) {
+    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 9.5) {
       orb.taken = true;
-      orb.revealTimer = 4.0;
+      orb.revealTimer = 4.5;
       state.score += 100;
       showToast(`OBJAVENÉ: ${orb.label} (+100 b)`, 2.5);
     }
   });
   const takenAfter = state.redOrbs.filter((o) => o.taken).length;
-  if (takenBefore < 2 && takenAfter >= 2) {
-    unlockedNow = true;
-    showToast('DIAGNOSTIKA ODOMKNUTÁ! STLAČ [T] PRE TAGOVANIE PÍSMA', 3.4);
+  const unlockedAfter = canDiagnose();
+
+  if (!unlockedBefore && unlockedAfter) {
+    state.diagCollapsed = false;
+    showToast('DIAGNOSTIKA ODOMKNUTÁ V PRAVOM ROHU!', 3.2);
+    renderSidePanel();
   }
-  if (takenAfter !== takenBefore || unlockedNow) {
+  if (takenAfter !== takenBefore) {
     updateHudReadouts();
   }
 
-  // 2. Zber okrových bonusových guličiek (pozícia fixná v neškálovanom svete -> chytíš len cez Extended!)
+  // 2. Zber okrových bonusových guličiek (mimo normálny obrys -> cez Extended)
   state.ochreOrbs.forEach((orb) => {
     if (orb.taken) return;
     const sl = state.slots[orb.slotIdx];
     const ox = sl.curX + orb.lx;
     const oy = sl.curY + orb.ly;
-    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 10) {
+    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 9.5) {
       orb.taken = true;
       state.score += 200;
       showToast('BONUS EXTENDED ZACHYTENÝ! (+200 b)', 2.4);
@@ -807,7 +843,7 @@ function stepPhysics(dt) {
     }
   });
 
-  // 3. Kolízia s rizikovými čiernymi guličkami (Hazard)
+  // 3. Kolízia s rizikovými čiernymi guličkami (bez trasenia kamery a bez blikania!)
   if (b.invuln <= 0) {
     const speed = Math.hypot(b.vx, b.vy);
     state.hazards.forEach((hz) => {
@@ -815,29 +851,22 @@ function stepPhysics(dt) {
       const hx = sl.curX + hz.lx * state.extFactor;
       const hy = sl.curY + hz.ly;
       const dist = Math.hypot(b.x - hx, b.y - hy);
-      if (dist < BALL_R + 9) {
-        if (speed > 85) {
-          // Náraz v rýchlosti -> odraz, kopanec do rotácie a −40 b
-          const nx = (b.x - hx) / (dist || 1);
-          const ny = (b.y - hy) / (dist || 1);
-          b.vx = nx * 210;
-          b.vy = ny * 210;
-          state.omega += (Math.random() > 0.5 ? 1 : -1) * 2.6;
-          state.score = Math.max(0, state.score - 40);
-          b.invuln = 1.25;
-          state.shake = 0.6;
-          showToast('RIZIKOVÝ NÁRAZ! SPOMAĽ V ZÁKRUTE (−40 b)', 2.0);
-          updateHudReadouts();
-        }
+      if (dist < BALL_R + 8.5 && speed > 95) {
+        const nx = (b.x - hx) / (dist || 1);
+        const ny = (b.y - hy) / (dist || 1);
+        b.vx = nx * 165;
+        b.vy = ny * 165;
+        state.score = Math.max(0, state.score - 40);
+        b.invuln = 1.4;
+        showToast('RIZIKOVÝ NÁRAZ! SPOMAĽ V ZÁKRUTE (−40 b)', 2.0);
+        updateHudReadouts();
       }
     });
   }
-
-  updateHudReadouts(true);
 }
 
 // ===========================================================================
-// VEKTOROVÉ VYKRESĽOVANIE (ZERO PIXELATION, HiDPI)
+// VEKTOROVÉ VYKRESĽOVANIE (HiDPI, MAKRO-FRAGMENT, SMEROVÝ KOMPAS)
 // ===========================================================================
 
 function resizeCanvas() {
@@ -866,37 +895,38 @@ function drawFrame() {
   ctx.fillStyle = '#181817';
   ctx.fillRect(0, 0, W, H);
 
-  // Jemná stredová zvislá os X (kotva guličky)
+  // Ak je vpravo otvorený bočný panel diagnostiky, opticky posuň kotvu mierne doľava
+  const panelOpen = canDiagnose() && !state.diagCollapsed && state.phase === 'playing';
+  const camX = panelOpen && W > 760 ? W * 0.40 : W * 0.50;
+  const isRevealed = state.phase === 'won' || state.phase === 'all_won';
+  const camY = H * (isRevealed ? 0.50 : 0.53);
+
+  // Jemná stredová zvislá os X
   ctx.save();
   ctx.strokeStyle = 'rgba(243, 241, 236, 0.07)';
   ctx.setLineDash([4, 5]);
   ctx.beginPath();
-  ctx.moveTo(W / 2, 0);
-  ctx.lineTo(W / 2, H);
+  ctx.moveTo(camX, 0);
+  ctx.lineTo(camX, H);
   ctx.stroke();
   ctx.restore();
 
   const b = state.ball;
   const lvl = getLevel();
-  const isRevealed = state.phase === 'won' || state.phase === 'all_won';
-
-  // Pri hraní kotvíme guličku na osi X uprostred; pri výhre plynulo odzoomujeme na celok
   const pivotX = isRevealed ? 0 : b.x;
   const pivotY = isRevealed ? 0 : b.y;
-  const camX = W / 2 + (state.shake > 0 ? (Math.random() - 0.5) * 10 * state.shake : 0);
-  const camY = H * (isRevealed ? 0.50 : 0.54) + (state.shake > 0 ? (Math.random() - 0.5) * 10 * state.shake : 0);
+  const rot = isRevealed ? 0 : state.theta;
 
-  // Prispôsobenie mierky rozmeru plátna (fullscreen vs okno)
   const baseFit = Math.min(W, H) / 430;
   const zoom = state.zoomCur * baseFit;
 
   ctx.save();
   ctx.translate(camX, camY);
-  ctx.rotate(isRevealed ? 0 : state.theta);
+  ctx.rotate(rot);
   ctx.scale(zoom, zoom);
   ctx.translate(-pivotX, -pivotY);
 
-  // 1. Typografické orientačné osi (BASE, X-HEIGHT, CAP, DESC) pre každý riadok
+  // 1. Typografické orientačné osi (BASE, X-HEIGHT, CAP, DESC)
   const drawnRows = new Set();
   state.slots.forEach((sl) => {
     const rowKey = Math.round(sl.curY);
@@ -909,9 +939,8 @@ function drawFrame() {
 
     ctx.save();
     ctx.lineWidth = 1 / zoom;
-    ctx.font = `500 ${Math.max(8, 10 / zoom)}px "IBM Plex Mono", monospace`;
+    ctx.font = `500 ${Math.max(4, 10 / zoom)}px "IBM Plex Mono", monospace`;
 
-    // CAP-HEIGHT (jemná sivá)
     ctx.strokeStyle = 'rgba(243, 241, 236, 0.16)';
     ctx.setLineDash([4 / zoom, 4 / zoom]);
     ctx.beginPath();
@@ -919,16 +948,14 @@ function drawFrame() {
     ctx.lineTo(xRight, sl.curY + m.capY);
     ctx.stroke();
 
-    // X-HEIGHT (švajčiarska červená)
-    ctx.strokeStyle = 'rgba(209, 50, 35, 0.45)';
+    ctx.strokeStyle = 'rgba(209, 50, 35, 0.48)';
     ctx.beginPath();
     ctx.moveTo(xLeft, sl.curY + m.xY);
     ctx.lineTo(xRight, sl.curY + m.xY);
     ctx.stroke();
     ctx.fillStyle = 'rgba(209, 50, 35, 0.72)';
-    ctx.fillText('X-HEIGHT', -190, sl.curY + m.xY - 4 / zoom);
+    ctx.fillText('X-HEIGHT', -170, sl.curY + m.xY - 4 / zoom);
 
-    // BASELINE (ostrá orientačná linka)
     ctx.setLineDash([]);
     ctx.strokeStyle = 'rgba(243, 241, 236, 0.30)';
     ctx.beginPath();
@@ -936,9 +963,8 @@ function drawFrame() {
     ctx.lineTo(xRight, sl.curY + m.baselineY);
     ctx.stroke();
     ctx.fillStyle = 'rgba(243, 241, 236, 0.42)';
-    ctx.fillText('BASELINE', -190, sl.curY + m.baselineY + 11 / zoom);
+    ctx.fillText('BASELINE', -170, sl.curY + m.baselineY + 11 / zoom);
 
-    // DESCENDER
     ctx.setLineDash([3 / zoom, 5 / zoom]);
     ctx.strokeStyle = 'rgba(243, 241, 236, 0.12)';
     ctx.beginPath();
@@ -959,7 +985,7 @@ function drawFrame() {
     ctx.fillStyle = '#F3F1EC';
     ctx.fillText(sl.char, 0, sl.baselineOffset);
 
-    if (state.boldAmount > 0.04) {
+    if (state.boldAmount > 0.03) {
       ctx.strokeStyle = '#F3F1EC';
       ctx.lineJoin = 'round';
       ctx.lineWidth = sl.strokeBoost * state.boldAmount;
@@ -970,23 +996,23 @@ function drawFrame() {
 
   const now = performance.now() * 0.004;
 
-  // 3. Okrové bonusové guličky (MIMO normálneho obrysu — svietia v tme!)
+  // 3. Okrové bonusové guličky (mimo normálneho obrysu)
   state.ochreOrbs.forEach((orb) => {
     if (orb.taken) return;
     const sl = state.slots[orb.slotIdx];
     const ox = sl.curX + orb.lx;
     const oy = sl.curY + orb.ly;
-    const pulse = 1 + Math.sin(now * 1.4) * 0.16;
+    const pulse = 1 + Math.sin(now * 1.3) * 0.14;
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(ox, oy, 8.5 * pulse, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(217, 155, 38, 0.65)';
-    ctx.lineWidth = 1.6;
+    ctx.arc(ox, oy, 7.2 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(217, 155, 38, 0.72)';
+    ctx.lineWidth = 1.3;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(ox, oy, 4.8, 0, Math.PI * 2);
+    ctx.arc(ox, oy, 4.0, 0, Math.PI * 2);
     ctx.fillStyle = '#D99B26';
     ctx.fill();
     ctx.restore();
@@ -999,25 +1025,24 @@ function drawFrame() {
     const oy = sl.curY + orb.ly;
 
     if (!orb.taken) {
-      const pulse = 1 + Math.sin(now * 1.8) * 0.14;
+      const pulse = 1 + Math.sin(now * 1.6) * 0.12;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(ox, oy, 9 * pulse, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 7.6 * pulse, 0, Math.PI * 2);
       ctx.strokeStyle = '#D13223';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(ox, oy, 4.8, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 4.0, 0, Math.PI * 2);
       ctx.fillStyle = '#D13223';
       ctx.fill();
       ctx.restore();
     } else if (orb.revealTimer > 0 || isRevealed) {
-      // Zobraz anatomický popis priamo pri bode (v protirotácii, aby sa vždy dal čítať rovno!)
       ctx.save();
       ctx.translate(ox, oy);
       ctx.rotate(isRevealed ? 0 : -state.theta);
-      const fs = Math.max(7, 11 / zoom);
+      const fs = Math.max(4.5, 11 / zoom);
       ctx.font = `600 ${fs}px "IBM Plex Mono", monospace`;
       const tw = ctx.measureText(orb.label).width;
       const pad = 5 / zoom;
@@ -1033,51 +1058,101 @@ function drawFrame() {
     }
   });
 
-  // 5. Rizikové čierne guličky (Hazard)
+  // 5. Rizikové čierne guličky (pokojný, neblikajúci štýl)
   state.hazards.forEach((hz) => {
     const sl = state.slots[hz.slotIdx];
     const hx = sl.curX + hz.lx * state.extFactor;
     const hy = sl.curY + hz.ly;
-    const pulse = 1 + Math.sin(now * 2.4 + hz.phase) * 0.18;
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(hx, hy, 8.2 * pulse, 0, Math.PI * 2);
+    ctx.arc(hx, hy, 7.2, 0, Math.PI * 2);
     ctx.fillStyle = '#181817';
     ctx.fill();
     ctx.strokeStyle = '#D13223';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([3, 2]);
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([2.5, 2]);
     ctx.stroke();
 
-    // Výstražný krížik vnútri
     ctx.setLineDash([]);
     ctx.strokeStyle = '#D13223';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(hx - 3, hy - 3);
-    ctx.lineTo(hx + 3, hy + 3);
-    ctx.moveTo(hx + 3, hy - 3);
-    ctx.lineTo(hx - 3, hy + 3);
+    ctx.moveTo(hx - 2.6, hy - 2.6);
+    ctx.lineTo(hx + 2.6, hy + 2.6);
+    ctx.moveTo(hx + 2.6, hy - 2.6);
+    ctx.lineTo(hx - 2.6, hy + 2.6);
     ctx.stroke();
     ctx.restore();
   });
 
-  // 6. Hráčova čierna gulička
+  // 6. Hráčova čierna gulička (stabilná, bez strobo blikania)
   ctx.save();
+  if (b.invuln > 0) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, BALL_R + 3.2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(209, 50, 35, 0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
   ctx.beginPath();
   ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
-  ctx.fillStyle = b.invuln > 0 && Math.floor(now * 6) % 2 === 0 ? '#D13223' : '#181817';
+  ctx.fillStyle = '#181817';
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(b.x, b.y, 2.5, 0, Math.PI * 2);
-  ctx.fillStyle = state.boldAmount > 0.3 ? '#D13223' : (state.extFactor > 1.08 ? '#D99B26' : '#F3F1EC');
+  ctx.arc(b.x, b.y, 2.0, 0, Math.PI * 2);
+  ctx.fillStyle = state.boldAmount > 0.25 ? '#D13223' : (state.extFactor > 1.06 ? '#D99B26' : '#F3F1EC');
   ctx.fill();
   ctx.restore();
 
   ctx.restore(); // koniec transformácie kamery
 
-  // 7. In-canvas minimalistický HUD (vždy ostrý vo fullscreene)
+  // 7. Jemný smerový indikátor (kompas) k najbližšiemu nenazbieranému červenému bodu mimo záberu
+  if (state.phase === 'playing') {
+    let nearest = null;
+    let minDist = 1e9;
+    state.redOrbs.forEach((orb) => {
+      if (orb.taken) return;
+      const sl = state.slots[orb.slotIdx];
+      const wx = sl.curX + orb.lx * state.extFactor;
+      const wy = sl.curY + orb.ly;
+      const d = Math.hypot(wx - b.x, wy - b.y);
+      if (d < minDist) {
+        minDist = d;
+        nearest = { wx, wy };
+      }
+    });
+
+    if (nearest) {
+      const dxW = nearest.wx - pivotX;
+      const dyW = nearest.wy - pivotY;
+      const sx = camX + (dxW * Math.cos(rot) - dyW * Math.sin(rot)) * zoom;
+      const sy = camY + (dxW * Math.sin(rot) + dyW * Math.cos(rot)) * zoom;
+
+      const margin = 44;
+      const rightBound = panelOpen && W > 760 ? W - 295 : W - margin;
+      if (sx < margin || sx > rightBound || sy < margin || sy > H - 64) {
+        const ang = Math.atan2(sy - camY, sx - camX);
+        const rad = Math.min(camX - 36, camY - 56, 210);
+        const px = camX + Math.cos(ang) * rad;
+        const py = camY + Math.sin(ang) * rad;
+
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#D13223';
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.lineTo(-5, -5);
+        ctx.lineTo(-5, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // 8. In-canvas minimalistický HUD (vľavo hore + pravý horný odpočet ak nie je otvorený panel)
   ctx.save();
   ctx.font = '600 11px "IBM Plex Mono", monospace';
   const deg = ((Math.round((state.theta * 180) / Math.PI) % 360) + 360) % 360;
@@ -1085,7 +1160,6 @@ function drawFrame() {
   ctx.fillStyle = 'rgba(243, 241, 236, 0.78)';
   ctx.fillText(`${lvl.chapter}  ·  ROTÁCIA ${String(deg).padStart(3, '0')}°`, 18, 26);
 
-  // Aktívny anatomický checklist vľavo hore
   const listStartY = 48;
   state.redOrbs.forEach((orb, idx) => {
     const y = listStartY + idx * 18;
@@ -1096,64 +1170,61 @@ function drawFrame() {
     ctx.fillText(`${mark} ${txt}`, 18, y);
   });
 
-  // Živý ukazovateľ Kerningu / Leadingu a 10s odpočet (vpravo hore)
+  // Živý ukazovateľ Kerningu / Leadingu a 10s odpočet (vľavo pod checklistom, nech nekoliduje s rohovým panelom!)
+  let microY = listStartY + state.redOrbs.length * 18 + 18;
   if (lvl.abilities.kerning) {
-    ctx.textAlign = 'right';
     ctx.fillStyle = state.kernEm < 0 ? '#D13223' : 'rgba(243, 241, 236, 0.85)';
-    ctx.fillText(`KERNING: ${state.kernEm} / 1000 EM`, W - 18, 26);
+    ctx.fillText(`KERNING: ${state.kernEm} / 1000 EM`, 18, microY);
     if (state.kernTimer > 0) {
       ctx.fillStyle = '#D13223';
-      ctx.fillText(`NÁVRAT O: ${state.kernTimer.toFixed(1)} s`, W - 18, 44);
+      ctx.fillText(`NÁVRAT O: ${state.kernTimer.toFixed(1)} s`, 18, microY + 18);
       ctx.fillStyle = 'rgba(243, 241, 236, 0.18)';
-      ctx.fillRect(W - 158, 52, 140, 6);
+      ctx.fillRect(18, microY + 25, 140, 6);
       ctx.fillStyle = '#D13223';
-      ctx.fillRect(W - 158, 52, Math.round(140 * (state.kernTimer / 10)), 6);
+      ctx.fillRect(18, microY + 25, Math.round(140 * (state.kernTimer / 10)), 6);
     }
-    ctx.textAlign = 'left';
   }
   if (lvl.abilities.leading) {
-    ctx.textAlign = 'right';
     ctx.fillStyle = state.leadEm < 0 ? '#D13223' : 'rgba(243, 241, 236, 0.85)';
-    ctx.fillText(`PREKLAD (LEADING): ${state.leadEm > 0 ? '+' : ''}${state.leadEm}`, W - 18, 26);
+    ctx.fillText(`PREKLAD (LEADING): ${state.leadEm > 0 ? '+' : ''}${state.leadEm}`, 18, microY);
     if (state.leadTimer > 0) {
       ctx.fillStyle = '#D13223';
-      ctx.fillText(`NÁVRAT O: ${state.leadTimer.toFixed(1)} s`, W - 18, 44);
+      ctx.fillText(`NÁVRAT O: ${state.leadTimer.toFixed(1)} s`, 18, microY + 18);
       ctx.fillStyle = 'rgba(243, 241, 236, 0.18)';
-      ctx.fillRect(W - 158, 52, 140, 6);
+      ctx.fillRect(18, microY + 25, 140, 6);
       ctx.fillStyle = '#D13223';
-      ctx.fillRect(W - 158, 52, Math.round(140 * (state.leadTimer / 10)), 6);
+      ctx.fillRect(18, microY + 25, Math.round(140 * (state.leadTimer / 10)), 6);
     }
-    ctx.textAlign = 'left';
   }
 
-  // Spodné indikátory schopností (Bold / Extended)
+  // Spodný ľavý ukazovateľ Bold / Extended (nad dockom)
   let barX = 18;
   if (lvl.abilities.bold) {
     ctx.fillStyle = 'rgba(243, 241, 236, 0.72)';
-    ctx.fillText('BOLD [SPACE]', barX, H - 28);
+    ctx.fillText('BOLD [SPACE]', barX, H - 64);
     ctx.fillStyle = 'rgba(243, 241, 236, 0.16)';
-    ctx.fillRect(barX, H - 20, 118, 6);
+    ctx.fillRect(barX, H - 56, 118, 6);
     ctx.fillStyle = state.boldAmount > 0.2 ? '#D13223' : '#F3F1EC';
-    ctx.fillRect(barX, H - 20, Math.round(1.18 * state.boldEnergy), 6);
+    ctx.fillRect(barX, H - 56, Math.round(1.18 * state.boldEnergy), 6);
     barX += 138;
   }
   if (lvl.abilities.extended) {
     ctx.fillStyle = state.extFactor > 1.05 ? '#D99B26' : 'rgba(243, 241, 236, 0.72)';
-    ctx.fillText(`EXTENDED [E]: ${state.extFactor > 1.05 ? 'AKTÍVNE' : 'VYP'}`, barX, H - 17);
+    ctx.fillText(`EXTENDED [E]: ${state.extFactor > 1.05 ? 'AKTÍVNE' : 'VYP'}`, barX, H - 53);
   }
 
-  // Toast hláška v spodnom strede
+  // Toast hláška v hornom strede
   if (state.toastTimer > 0 && state.toast) {
-    ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+    ctx.font = '600 11px "IBM Plex Mono", monospace';
     const tw = ctx.measureText(state.toast).width;
-    ctx.fillStyle = 'rgba(24, 24, 23, 0.90)';
-    ctx.fillRect(W / 2 - tw / 2 - 14, H - 54, tw + 28, 28);
+    ctx.fillStyle = 'rgba(24, 24, 23, 0.92)';
+    ctx.fillRect(camX - tw / 2 - 14, 14, tw + 28, 26);
     ctx.strokeStyle = '#D13223';
     ctx.lineWidth = 1;
-    ctx.strokeRect(W / 2 - tw / 2 - 14, H - 54, tw + 28, 28);
+    ctx.strokeRect(camX - tw / 2 - 14, 14, tw + 28, 26);
     ctx.fillStyle = '#F3F1EC';
     ctx.textAlign = 'center';
-    ctx.fillText(state.toast, W / 2, H - 36);
+    ctx.fillText(state.toast, camX, 31);
     ctx.textAlign = 'left';
   }
 
@@ -1162,7 +1233,7 @@ function drawFrame() {
 }
 
 // ===========================================================================
-// TAGOVACÍ TERMINÁL („2 z 3 sedia“) A FULLSCREEN
+// ROHOVÝ BOČNÝ PANEL DIAGNOSTIKY (BEZ MODÁLNEHO OKNA!)
 // ===========================================================================
 
 function canDiagnose() {
@@ -1170,34 +1241,18 @@ function canDiagnose() {
   return redCount >= Math.ceil((state.redOrbs.length * 2) / 3);
 }
 
-function openDiagnose() {
-  if (state.phase !== 'playing' || !canDiagnose()) {
-    showToast('NAZBIERAJ ASPOŇ 2 Z 3 ČERVENÝCH ANATOMICKÝCH UZLOV', 2.2);
-    return;
-  }
-  state.phase = 'diagnose';
-  state.diagMessage = '';
-  renderOverlay();
-}
-
-function closeDiagnose() {
-  if (state.phase !== 'diagnose') return;
-  state.phase = 'playing';
-  renderOverlay();
-}
-
 function toggleTag(tagId) {
-  if (state.phase !== 'diagnose') return;
+  if (state.phase !== 'playing' || !canDiagnose()) return;
   if (state.pickedTags.includes(tagId)) {
     state.pickedTags = state.pickedTags.filter((id) => id !== tagId);
   } else if (state.pickedTags.length < 3) {
     state.pickedTags = [...state.pickedTags, tagId];
   }
-  renderOverlay();
+  renderSidePanel();
 }
 
 function submitDiagnosis() {
-  if (state.phase !== 'diagnose' || state.pickedTags.length !== 3) return;
+  if (state.phase !== 'playing' || !canDiagnose() || state.pickedTags.length !== 3) return;
   const lvl = getLevel();
   const correctIds = new Set(lvl.tags.filter((t) => t.correct).map((t) => t.id));
   const hits = state.pickedTags.filter((id) => correctIds.has(id)).length;
@@ -1216,13 +1271,13 @@ function submitDiagnosis() {
     } else {
       state.phase = 'won';
     }
-    renderOverlay();
+    renderSidePanel();
     updateHudReadouts();
   } else {
     state.score = Math.max(0, state.score - 30);
     const slovo = hits === 1 ? 'sedí' : 'sedia';
-    state.diagMessage = `${hits} z 3 ${slovo} — vráť sa k detailu písma alebo uprav kombináciu (−30 b).`;
-    renderOverlay();
+    state.diagMessage = `${hits} z 3 ${slovo} (−30 b). Otáčaj písmo ďalej a uprav výber.`;
+    renderSidePanel();
     updateHudReadouts();
   }
 }
@@ -1255,15 +1310,10 @@ function toggleFullscreen() {
   }
 }
 
-// ===========================================================================
-// UI & OVERLAY RENDER
-// ===========================================================================
-
-function updateHudReadouts(lightOnly = false) {
+function updateHudReadouts() {
   if (!rootEl) return;
   const redTaken = state.redOrbs.filter((o) => o.taken).length;
   const ochTaken = state.ochreOrbs.filter((o) => o.taken).length;
-  const unlocked = canDiagnose();
 
   const scoreEl = rootEl.querySelector('#gr2-score');
   const redEl = rootEl.querySelector('#gr2-red');
@@ -1271,77 +1321,27 @@ function updateHudReadouts(lightOnly = false) {
   if (scoreEl) scoreEl.textContent = String(state.score);
   if (redEl) redEl.textContent = `${redTaken}/${state.redOrbs.length}`;
   if (ochEl) ochEl.textContent = `${ochTaken}/${state.ochreOrbs.length}`;
-
-  if (!lightOnly) {
-    const diagBtn = rootEl.querySelector('#btn-gr2-diag');
-    if (diagBtn) {
-      diagBtn.disabled = !unlocked || state.phase !== 'playing';
-      diagBtn.classList.toggle('btn-primary', unlocked && state.phase === 'playing');
-      diagBtn.textContent = unlocked ? 'DIAGNOSTIKA ODOMKNUTÁ [T]' : `DIAGNOSTIKA (${redTaken}/2)`;
-    }
-  }
 }
 
-function renderOverlay() {
-  const slot = rootEl?.querySelector('#gr-overlay-slot');
+function renderSidePanel() {
+  const slot = rootEl?.querySelector('#gr-side-slot');
   if (!slot) return;
   const lvl = getLevel();
-
-  if (state.phase === 'diagnose') {
-    const pills = lvl.tags.map((t) => {
-      const active = state.pickedTags.includes(t.id);
-      return `
-        <button type="button" class="tag-pill-btn ${active ? 'is-picked' : ''}" data-tag-id="${t.id}">
-          ${active ? '■ ' : '□ '}${t.label}
-        </button>
-      `;
-    }).join('');
-
-    slot.innerHTML = `
-      <div class="gr-modal-backdrop">
-        <div class="gr-modal-card">
-          <div class="feedback-status" style="color: var(--swiss-red);">TAGOVACIA DIAGNOSTIKA · VYBER PRESNE 3 ZNAKY</div>
-          <h3 class="feedback-headline" style="margin-top: 6px;">Čo si práve videl v tvare tohto písma?</h3>
-          <p class="feedback-note" style="font-size: 13.5px;">
-            Označ presne 3 typografické vlastnosti, ktoré zodpovedajú písmu pod guličkou. Pri chybe dostaneš len počet správnych zhôd.
-          </p>
-          <div class="tag-pill-grid">${pills}</div>
-          ${state.diagMessage ? `<div class="gr-diag-alert">${state.diagMessage}</div>` : ''}
-          <div class="feedback-actions" style="margin-top: 18px;">
-            <button type="button" class="btn btn-primary" id="btn-gr2-verify" ${state.pickedTags.length === 3 ? '' : 'disabled'}>
-              Overiť (${state.pickedTags.length}/3) [Enter]
-            </button>
-            <button type="button" class="btn" id="btn-gr2-back">Späť do písmena [Esc]</button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    slot.querySelectorAll('[data-tag-id]').forEach((b) => {
-      b.addEventListener('click', () => toggleTag(b.dataset.tagId));
-    });
-    slot.querySelector('#btn-gr2-verify')?.addEventListener('click', submitDiagnosis);
-    slot.querySelector('#btn-gr2-back')?.addEventListener('click', closeDiagnose);
-    return;
-  }
 
   if (state.phase === 'won' || state.phase === 'all_won') {
     const isAll = state.phase === 'all_won';
     const glyphStr = lvl.slots.map((s) => s.char).join(lvl.mode === 'word' ? ' ' : ' / ');
     slot.innerHTML = `
-      <div class="gr-win-banner">
-        <div>
-          <div class="feedback-status" style="color: #5CC28F;">
-            ${isAll ? 'VŠETKY 3 KAPITOLY DOKONČENÉ!' : '3 Z 3 SEDIA · PÍSMO ODHALENÉ'}
-          </div>
-          <div style="font-size: 19px; font-weight: 700; color: #F3F1EC; margin-top: 2px;">
-            ${glyphStr} — ${lvl.fontName} (${lvl.category})
-          </div>
+      <aside class="gr-corner-panel is-win">
+        <div class="gr-corner-head">
+          <span style="color: #5CC28F;">${isAll ? 'VŠETKY KAPITOLY HOTOVÉ' : '3 Z 3 SEDIA · ODHALENÉ'}</span>
         </div>
-        <button type="button" class="btn btn-primary" id="btn-gr2-next">
+        <div class="gr-corner-title">${glyphStr} — ${lvl.fontName}</div>
+        <div class="gr-corner-sub">${lvl.category}</div>
+        <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 12px;" id="btn-gr2-next">
           ${isAll ? 'Nová kampaň [Enter]' : 'Ďalší level [Enter]'}
         </button>
-      </div>
+      </aside>
     `;
     slot.querySelector('#btn-gr2-next')?.addEventListener('click', () => {
       if (isAll) loadLevel(0, true);
@@ -1350,7 +1350,69 @@ function renderOverlay() {
     return;
   }
 
-  slot.innerHTML = '';
+  if (!canDiagnose()) {
+    const redTaken = state.redOrbs.filter((o) => o.taken).length;
+    slot.innerHTML = `
+      <div class="gr-corner-chip">
+        <span>DIAGNOSTIKA ZAMKNUTÁ</span>
+        <strong>${redTaken} / 2 ČERVENÉ</strong>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.diagCollapsed) {
+    slot.innerHTML = `
+      <button type="button" class="gr-corner-chip is-unlocked" id="btn-gr2-expand">
+        <span>● DIAGNOSTIKA ODOMKNUTÁ</span>
+        <strong>OTVORIŤ [T]</strong>
+      </button>
+    `;
+    slot.querySelector('#btn-gr2-expand')?.addEventListener('click', () => {
+      state.diagCollapsed = false;
+      renderSidePanel();
+    });
+    return;
+  }
+
+  const pills = lvl.tags.map((t) => {
+    const active = state.pickedTags.includes(t.id);
+    return `
+      <button type="button" class="gr-side-tag ${active ? 'is-picked' : ''}" data-tag-id="${t.id}">
+        <span>${active ? '■' : '□'}</span>
+        <span>${t.label}</span>
+      </button>
+    `;
+  }).join('');
+
+  slot.innerHTML = `
+    <aside class="gr-corner-panel">
+      <div class="gr-corner-head">
+        <span style="color: var(--swiss-red);">DIAGNOSTIKA · VYBER 3</span>
+        <button type="button" class="gr-mini-close" id="btn-gr2-collapse" title="Zbaliť [T]">—</button>
+      </div>
+      <div class="gr-side-tag-list">${pills}</div>
+      ${state.diagMessage ? `<div class="gr-corner-alert">${state.diagMessage}</div>` : ''}
+      <button
+        type="button"
+        class="btn btn-primary"
+        style="width: 100%; margin-top: 10px;"
+        id="btn-gr2-verify"
+        ${state.pickedTags.length === 3 ? '' : 'disabled'}
+      >
+        Overiť (${state.pickedTags.length}/3) [Enter]
+      </button>
+    </aside>
+  `;
+
+  slot.querySelectorAll('[data-tag-id]').forEach((b) => {
+    b.addEventListener('click', () => toggleTag(b.dataset.tagId));
+  });
+  slot.querySelector('#btn-gr2-verify')?.addEventListener('click', submitDiagnosis);
+  slot.querySelector('#btn-gr2-collapse')?.addEventListener('click', () => {
+    state.diagCollapsed = true;
+    renderSidePanel();
+  });
 }
 
 function renderUI() {
@@ -1385,7 +1447,7 @@ function renderUI() {
   rootEl.innerHTML = `
     <div class="module-header">
       <div class="module-title-group">
-        <h2>05 / GLYPH // ROLL 2.0</h2>
+        <h2>05 / GLYPH // ROLL 2.1</h2>
         <p>${lvl.chapter} · ${lvl.title}</p>
       </div>
       <div class="module-controls">
@@ -1402,27 +1464,26 @@ function renderUI() {
     <div class="gr-arena-wrap ${state.isPseudoFs ? 'is-pseudo-fs' : ''}" id="gr-arena-wrap">
       <canvas id="glyph-roll-canvas" class="gr-vector-canvas"></canvas>
 
+      <div id="gr-side-slot"></div>
+
       <div class="gr-dock">
         <div class="gr-dock-left">
-          <button type="button" class="btn" id="btn-gr2-rot-l">⟲ [←]</button>
-          <button type="button" class="btn" id="btn-gr2-rot-r">⟳ [→]</button>
+          <button type="button" class="btn" id="btn-gr2-rot-l">← DOĽAVA</button>
+          <button type="button" class="btn" id="btn-gr2-rot-r">DOPRAVA →</button>
           ${lvl.abilities.extended ? '<button type="button" class="btn" id="btn-gr2-ext">EXTENDED [E]</button>' : ''}
           ${lvl.abilities.bold ? '<button type="button" class="btn" id="btn-gr2-bold">BOLD [SPACE]</button>' : ''}
           ${kernControls}
           ${leadControls}
         </div>
         <div class="gr-dock-right">
-          <button type="button" class="btn" id="btn-gr2-diag" disabled>DIAGNOSTIKA (0/2)</button>
           <button type="button" class="btn" id="btn-gr2-reset">R</button>
           <button type="button" class="btn" id="btn-gr2-fs-inner">⛶</button>
         </div>
       </div>
-
-      <div id="gr-overlay-slot"></div>
     </div>
 
     <div class="press-inspector" style="margin-top: 14px;">
-      <div class="feedback-status">ZADANIE LEVELU · 3 TYPY GULIČIEK (ČERVENÉ = ANATÓMIA · OKROVÉ = EXTENDED BONUS · ČIERNE = RIZIKO)</div>
+      <div class="feedback-status">ZADANIE LEVELU · ČERVENÉ = ANATÓMIA · OKROVÉ = EXTENDED BONUS · ČIERNE = RIZIKO</div>
       <p class="feedback-note" style="font-size: 14px; margin-top: 6px;">${lvl.brief}</p>
     </div>
   `;
@@ -1433,7 +1494,6 @@ function renderUI() {
 
   rootEl.querySelector('#btn-gr2-fs')?.addEventListener('click', toggleFullscreen);
   rootEl.querySelector('#btn-gr2-fs-inner')?.addEventListener('click', toggleFullscreen);
-  rootEl.querySelector('#btn-gr2-diag')?.addEventListener('click', openDiagnose);
   rootEl.querySelector('#btn-gr2-reset')?.addEventListener('click', () => loadLevel(state.levelIdx, false));
   rootEl.querySelector('#btn-gr2-k-minus')?.addEventListener('click', () => adjustKerning(-20));
   rootEl.querySelector('#btn-gr2-k-plus')?.addEventListener('click', () => adjustKerning(20));
@@ -1455,7 +1515,7 @@ function renderUI() {
   bindHold('#btn-gr2-bold', 'bold');
 
   updateHudReadouts();
-  renderOverlay();
+  renderSidePanel();
 }
 
 function startLoop() {
@@ -1486,18 +1546,11 @@ export function mount(container, ctx) {
   kd = (e) => {
     const lvl = getLevel();
 
-    // Alt + šípky (ako v Illustratore / InDesigne!) pre kerning & leading
     if (e.altKey) {
       if (e.key === 'ArrowLeft' && lvl.abilities.kerning) { e.preventDefault(); adjustKerning(-20); return; }
       if (e.key === 'ArrowRight' && lvl.abilities.kerning) { e.preventDefault(); adjustKerning(20); return; }
       if (e.key === 'ArrowUp' && lvl.abilities.leading) { e.preventDefault(); adjustLeading(-20); return; }
       if (e.key === 'ArrowDown' && lvl.abilities.leading) { e.preventDefault(); adjustLeading(20); return; }
-    }
-
-    if (state.phase === 'diagnose') {
-      if (e.key === 'Escape') { e.preventDefault(); closeDiagnose(); }
-      else if (e.key === 'Enter' && state.pickedTags.length === 3) { e.preventDefault(); submitDiagnosis(); }
-      return;
     }
 
     if (state.phase === 'won' || state.phase === 'all_won') {
@@ -1506,6 +1559,12 @@ export function mount(container, ctx) {
         if (state.phase === 'all_won') loadLevel(0, true);
         else loadLevel(state.levelIdx + 1, false);
       }
+      return;
+    }
+
+    if (e.key === 'Enter' && canDiagnose() && !state.diagCollapsed && state.pickedTags.length === 3) {
+      e.preventDefault();
+      submitDiagnosis();
       return;
     }
 
@@ -1523,7 +1582,13 @@ export function mount(container, ctx) {
       if (lvl.abilities.kerning) adjustKerning(20);
       else if (lvl.abilities.leading) adjustLeading(20);
     }
-    else if (e.key === 't' || e.key === 'T') { e.preventDefault(); openDiagnose(); }
+    else if (e.key === 't' || e.key === 'T') {
+      if (canDiagnose()) {
+        e.preventDefault();
+        state.diagCollapsed = !state.diagCollapsed;
+        renderSidePanel();
+      }
+    }
     else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFullscreen(); }
     else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); loadLevel(state.levelIdx, false); }
   };
