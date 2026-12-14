@@ -44,8 +44,8 @@ const MODULES = [
   {
     id: 'glyphRoll',
     index: '05',
-    title: 'GLYPH // ROLL',
-    hint: 'OVLÁDANIE: ← → OTÁČA OBROVSKÉ PÍSMENO OKOLO GULIČKY · SPACE = BOLD BOOST · R = REŠTART',
+    title: 'GLYPH // ROLL 2.0',
+    hint: 'OVLÁDANIE: ← → OTÁČANIE · E = EXTENDED · SPACE = BOLD · ALT+ŠÍPKY / Q,W = KERNING & PREKLAD · T = DIAGNOSTIKA · F = FULLSCREEN',
     enabled: true,
     module: glyphRollModule
   },

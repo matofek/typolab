@@ -1773,3 +1773,192 @@ body {
     grid-template-columns: repeat(2, 1fr) !important;
   }
 }
+
+
+/* ==========================================================================
+   MODULE 05: GLYPH // ROLL 2.0 (Vector Fullscreen Arena & Tagging Terminal)
+   ========================================================================== */
+
+.gr-arena-wrap {
+  position: relative;
+  width: 100%;
+  height: 540px;
+  border-radius: var(--card-radius);
+  border: 1px solid #181817;
+  background-color: #181817;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.gr-arena-wrap:fullscreen,
+.gr-arena-wrap.is-pseudo-fs {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
+  border-radius: 0;
+  border: none;
+}
+
+.gr-vector-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gr-dock {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.gr-dock-left,
+.gr-dock-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+
+.gr-dock .btn {
+  padding: 7px 11px;
+  font-size: 11px;
+  background-color: rgba(24, 24, 23, 0.84);
+  color: #F3F1EC;
+  border-color: rgba(243, 241, 236, 0.30);
+}
+
+.gr-dock .btn:hover:not(:disabled) {
+  background-color: #F3F1EC;
+  color: #181817;
+  border-color: #F3F1EC;
+}
+
+.gr-dock .btn-primary {
+  background-color: var(--swiss-red);
+  border-color: var(--swiss-red);
+  color: #F9F8F4;
+}
+
+.gr-dock .btn-primary:hover:not(:disabled) {
+  background-color: #F3F1EC;
+  color: #181817;
+}
+
+.gr-micro-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background-color: rgba(24, 24, 23, 0.88);
+  border: 1px solid rgba(209, 50, 35, 0.55);
+}
+
+.gr-micro-lbl {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #F3F1EC;
+  letter-spacing: 0.05em;
+  padding: 0 4px;
+}
+
+.gr-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(24, 24, 23, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 20;
+}
+
+.gr-modal-card {
+  width: 100%;
+  max-width: 600px;
+  border-radius: var(--card-radius);
+  border: 1px solid rgba(24, 24, 23, 0.25);
+  background-color: var(--paper-elevated);
+  color: var(--ink-primary);
+  box-shadow: var(--card-shadow-lift);
+  padding: 24px 26px;
+}
+
+.tag-pill-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.tag-pill-btn {
+  appearance: none;
+  text-align: left;
+  border: 1px solid var(--rule-hair);
+  border-radius: 6px;
+  background-color: var(--paper-bg);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 12px 13px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.tag-pill-btn:hover {
+  border-color: var(--ink-primary);
+  background-color: var(--paper-surface);
+}
+
+.tag-pill-btn.is-picked {
+  background-color: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--paper-elevated);
+}
+
+.gr-diag-alert {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background-color: var(--swiss-red-tint);
+  border: 1px solid var(--swiss-red);
+  color: var(--swiss-red);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.gr-win-banner {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 20px;
+  z-index: 15;
+  border-radius: var(--card-radius);
+  background-color: rgba(24, 24, 23, 0.92);
+  border: 1.5px solid #1E6B47;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 680px) {
+  .tag-pill-grid {
+    grid-template-columns: 1fr;
+  }
+}
