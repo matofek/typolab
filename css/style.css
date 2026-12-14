@@ -2140,3 +2140,143 @@ body {
   font-family: var(--font-mono);
   color: #4EC4B4;
 }
+
+
+/* ==========================================================================
+   PWA INSTALL BUTTON & MOBILE FULLSCREEN / TOUCH OPTIMIZATIONS (v4.0)
+   ========================================================================== */
+
+.install-pwa-btn {
+  appearance: none;
+  border: none;
+  border-right: 1px solid var(--rule-hair);
+  background-color: var(--swiss-red);
+  color: var(--paper-elevated);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.install-pwa-btn:hover {
+  background-color: var(--ink-primary);
+}
+
+.gr-arena-wrap,
+.gr-vector-canvas,
+.gr-dock .btn {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body.is-gr-pseudo-fs {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.gr-arena-wrap:fullscreen,
+.gr-arena-wrap.is-pseudo-fs {
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.gr-arena-wrap:fullscreen .gr-dock,
+.gr-arena-wrap.is-pseudo-fs .gr-dock {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+}
+
+.gr-arena-wrap:fullscreen .gr-corner-panel,
+.gr-arena-wrap.is-pseudo-fs .gr-corner-panel,
+.gr-arena-wrap:fullscreen .gr-corner-chip,
+.gr-arena-wrap.is-pseudo-fs .gr-corner-chip {
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: calc(14px + env(safe-area-inset-right, 0px));
+}
+
+@media (max-width: 760px) {
+  .stage {
+    padding: 14px 12px 24px;
+  }
+
+  .brand {
+    padding: 10px 14px;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .nav-btn {
+    padding: 10px 12px;
+    font-size: 11px;
+  }
+
+  .module-header {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    gap: 12px;
+  }
+
+  .module-title-group h2 {
+    font-size: 20px;
+  }
+
+  .gr-arena-wrap {
+    height: calc(100dvh - 185px);
+    min-height: 440px;
+  }
+
+  .gr-dock {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    gap: 6px;
+  }
+
+  .gr-dock .btn {
+    min-height: 38px;
+    padding: 8px 10px;
+    font-size: 10.5px;
+  }
+
+  .gr-micro-lbl {
+    display: none;
+  }
+
+  /* Na úzkych mobiloch na výšku ide panel diagnostiky / kvízu ako spodná karta nad lištu palcov */
+  .gr-corner-panel,
+  .gr-corner-panel.is-quiz {
+    top: auto;
+    right: 10px;
+    left: 10px;
+    bottom: 62px;
+    width: auto;
+    max-height: 54%;
+  }
+
+  .gr-arena-wrap:fullscreen .gr-corner-panel,
+  .gr-arena-wrap.is-pseudo-fs .gr-corner-panel {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+  }
+
+  .gr-side-tag-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .gr-corner-panel.is-quiz .gr-side-tag-list {
+    grid-template-columns: 1fr;
+  }
+}

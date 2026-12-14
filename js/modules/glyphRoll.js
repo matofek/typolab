@@ -1,5 +1,5 @@
 /**
- * MODUL 05: GLYPH // ROLL 3.5
+ * MODUL 05: GLYPH // ROLL 4.0
  * Vektorovo ostrá fullscreen fyzikálna typografická hra (3 kapitoly: Znak → Slovo → Sadzba).
  *
  * Opravy v3.1:
@@ -770,7 +770,15 @@ let kd = null;
 let ku = null;
 let fsHandler = null;
 let resizeHandler = null;
+let orientHandler = null;
+let visHandler = null;
+let wakeLockSentinel = null;
 let loadToken = 0;
+
+// Multi-touch Pinch stav na plátne (Kerning / Preklad dvomi prstami)
+const activePointers = new Map();
+let pinchLastDist = null;
+let pinchAccum = 0;
 
 const keys = { left: false, right: false, bold: false, extended: false };
 
@@ -780,6 +788,17 @@ let state = {
   phase: 'loading',
   paletteKey: 'calm',
   isPseudoFs: false,
+  isTouchDevice: false,
+  hapticsOn: true,
+  tiltEnabled: false,
+  tiltMode: 'labyrinth', // 'labyrinth' (360° gravitačný labyrint, nulová kinetóza) | 'wheel' (volant)
+  tiltCalibrated: false,
+  tiltRawX: 0,
+  tiltRawY: 0,
+  tiltZeroX: 0,
+  tiltZeroY: 0,
+  tiltX: 0, // filtrovaný náklon v stupňoch (-45..+45)
+  tiltY: 0,
   diagCollapsed: false,
   theta: 0,
   omega: 0,
@@ -1382,6 +1401,202 @@ function findQuizOrbsInSlots(lvl, slots, spawnPt, redOrbs, hazards) {
   return out;
 }
 
+// ===========================================================================
+// MOBILNÝ ENGINE: HAPTIKA, WAKE LOCK, NÁKLON (LABYRINT / VOLANT) A PINCH
+// ===========================================================================
+
+function haptic(pattern) {
+  if (!state.hapticsOn) return;
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try {
+      navigator.vibrate(pattern);
+    } catch {
+      // Niektoré prehliadače blokujú vibrácie pred prvým gestom
+    }
+  }
+}
+
+async function requestWakeLock() {
+  if (!('wakeLock' in navigator) || wakeLockSentinel) return;
+  try {
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockSentinel.addEventListener('release', () => {
+      wakeLockSentinel = null;
+    });
+  } catch {
+    wakeLockSentinel = null;
+  }
+}
+
+function releaseWakeLock() {
+  if (wakeLockSentinel) {
+    wakeLockSentinel.release().catch(() => {});
+    wakeLockSentinel = null;
+  }
+}
+
+function getScreenAngle() {
+  if (window.screen?.orientation && typeof window.screen.orientation.angle === 'number') {
+    return window.screen.orientation.angle;
+  }
+  if (typeof window.orientation === 'number') {
+    return window.orientation;
+  }
+  return 0;
+}
+
+function mapOrientationToScreen(beta, gamma) {
+  const a = ((getScreenAngle() % 360) + 360) % 360;
+  if (a === 90) return { x: beta, y: -gamma };
+  if (a === 270) return { x: -beta, y: gamma };
+  if (a === 180) return { x: -gamma, y: -beta };
+  return { x: gamma, y: beta };
+}
+
+function calibrateTilt() {
+  state.tiltZeroX = state.tiltRawX;
+  state.tiltZeroY = state.tiltRawY;
+  state.tiltCalibrated = true;
+  state.tiltX = 0;
+  state.tiltY = 0;
+  haptic([10, 20, 10]);
+  showToast('NULOVÁ POLOHA NÁKLONU NAKALIBROVANÁ', 1.8);
+}
+
+function onDeviceOrientation(e) {
+  if (!state.tiltEnabled) return;
+  if (e.beta === null || e.gamma === null) return;
+  const mapped = mapOrientationToScreen(e.beta, e.gamma);
+  state.tiltRawX = mapped.x;
+  state.tiltRawY = mapped.y;
+
+  if (!state.tiltCalibrated) {
+    state.tiltZeroX = mapped.x;
+    state.tiltZeroY = mapped.y;
+    state.tiltCalibrated = true;
+  }
+
+  let dx = mapped.x - state.tiltZeroX;
+  let dy = mapped.y - state.tiltZeroY;
+  dx = Math.max(-45, Math.min(45, dx));
+  dy = Math.max(-45, Math.min(45, dy));
+
+  // Jemný dolnopriepustný filter proti šumu senzora
+  state.tiltX += (dx - state.tiltX) * 0.28;
+  state.tiltY += (dy - state.tiltY) * 0.28;
+}
+
+async function toggleTilt() {
+  if (state.tiltEnabled) {
+    state.tiltEnabled = false;
+    state.tiltX = 0;
+    state.tiltY = 0;
+    if (orientHandler) {
+      window.removeEventListener('deviceorientation', orientHandler);
+      orientHandler = null;
+    }
+    showToast('OVLÁDANIE NÁKLONOM VYPNUTÉ', 1.8);
+    syncLevelUI();
+    return;
+  }
+
+  if (typeof window.DeviceOrientationEvent === 'undefined') {
+    showToast('TOTO ZARIADENIE NEPODPORUJE SENZOR NÁKLONU', 2.4);
+    return;
+  }
+
+  // iOS 13+ vyžaduje explicitnú žiadosť o povolenie po kliknutí používateľa
+  if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const perm = await window.DeviceOrientationEvent.requestPermission();
+      if (perm !== 'granted') {
+        showToast('PRÍSTUP K SENZOROM ZAMIETNUTÝ', 2.4);
+        return;
+      }
+    } catch {
+      showToast('NEPODARILO SA POVOLIŤ SENZOR NÁKLONU', 2.4);
+      return;
+    }
+  }
+
+  state.tiltEnabled = true;
+  state.tiltCalibrated = false;
+  state.tiltX = 0;
+  state.tiltY = 0;
+  orientHandler = (e) => onDeviceOrientation(e);
+  window.addEventListener('deviceorientation', orientHandler, true);
+  requestWakeLock();
+  haptic([12, 24, 18]);
+
+  const modeLabel = state.tiltMode === 'labyrinth' ? 'LABYRINT 360°' : 'VOLANT';
+  showToast(`NÁKLON AKTÍVNY (${modeLabel}) · DRŽ TELEFÓN POHODLNE`, 2.8);
+  syncLevelUI();
+}
+
+function toggleTiltMode() {
+  state.tiltMode = state.tiltMode === 'labyrinth' ? 'wheel' : 'labyrinth';
+  if (state.tiltEnabled) calibrateTilt();
+  haptic([10]);
+  const msg = state.tiltMode === 'labyrinth'
+    ? 'REŽIM LABYRINT 360° · PÍSMENO STOJÍ, NAKLÁŇAŠ GRAVITÁCIU'
+    : 'REŽIM VOLANT · NAKLÁŇANIE OTÁČA CELÝM PÍSMENOM';
+  showToast(msg, 2.5);
+  syncLevelUI();
+}
+
+function bindCanvasPinchGestures(canvas) {
+  if (!canvas) return;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      pinchLastDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchAccum = 0;
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 2 && state.phase === 'playing' && !state.activeQuiz) {
+      const lvl = getLevel();
+      if (!lvl || (!lvl.abilities.kerning && !lvl.abilities.leading)) return;
+
+      const pts = Array.from(activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (pinchLastDist !== null) {
+        pinchAccum += (dist - pinchLastDist);
+        const STEP_PX = 18;
+        while (pinchAccum <= -STEP_PX) {
+          pinchAccum += STEP_PX;
+          if (lvl.abilities.kerning) adjustKerning(-20);
+          else if (lvl.abilities.leading) adjustLeading(-20);
+        }
+        while (pinchAccum >= STEP_PX) {
+          pinchAccum -= STEP_PX;
+          if (lvl.abilities.kerning) adjustKerning(20);
+          else if (lvl.abilities.leading) adjustLeading(20);
+        }
+      }
+      pinchLastDist = dist;
+    }
+  });
+
+  const endPtr = (e) => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) {
+      pinchLastDist = null;
+      pinchAccum = 0;
+    }
+  };
+  canvas.addEventListener('pointerup', endPtr);
+  canvas.addEventListener('pointercancel', endPtr);
+  canvas.addEventListener('pointerleave', endPtr);
+}
+
 function showToast(text, duration = 2.4) {
   state.toast = text;
   state.toastTimer = duration;
@@ -1572,6 +1787,7 @@ function adjustKerning(deltaEm) {
   if (next === state.kernEm) return;
   state.kernEm = next;
   state.kernTimer = state.kernEm !== 0 ? 10.0 : 0;
+  haptic([8]);
 }
 
 function adjustLeading(deltaEm) {
@@ -1581,6 +1797,7 @@ function adjustLeading(deltaEm) {
   if (next === state.leadEm) return;
   state.leadEm = next;
   state.leadTimer = state.leadEm !== 0 ? 10.0 : 0;
+  haptic([8]);
 }
 
 function updateSlotPositions(dt) {
@@ -1685,6 +1902,7 @@ function setItalic(nextItal) {
     state.isItalic = nextItal;
     b.safeX = b.x;
     b.safeY = b.y;
+    haptic([10, 20, 10]);
     showToast(nextItal ? 'KURZÍVA AKTÍVNA (REGULAR ČIARKOVANE)' : 'REGULAR AKTÍVNY (KURZÍVA ČIARKOVANE)', 2.0);
     syncLevelUI();
     return;
@@ -1715,6 +1933,7 @@ function setItalic(nextItal) {
     b.safeY = bestPt.y;
     b.vx *= 0.4;
     b.vy *= 0.4;
+    haptic([10, 20, 10]);
     showToast(nextItal ? 'KURZÍVA AKTÍVNA (REGULAR ČIARKOVANE)' : 'REGULAR AKTÍVNY (KURZÍVA ČIARKOVANE)', 2.0);
     syncLevelUI();
   } else {
@@ -1732,9 +1951,24 @@ function stepPhysics(dt) {
   state.elapsed += dt;
   updateSlotPositions(dt);
 
-  const targetOmega = (keys.right ? 1.68 : 0) + (keys.left ? -1.68 : 0);
-  state.omega += (targetOmega - state.omega) * Math.min(1, dt * 8.5);
-  state.theta += state.omega * dt;
+  let targetOmega = (keys.right ? 1.68 : 0) + (keys.left ? -1.68 : 0);
+  const usingLabyrinth = state.tiltEnabled && state.tiltMode === 'labyrinth' && targetOmega === 0;
+
+  if (state.tiltEnabled && state.tiltMode === 'wheel' && targetOmega === 0) {
+    // Režim VOLANT: nakláňanie mobilu doľava/doprava otáča písmom okolo kolieska
+    const deadX = Math.abs(state.tiltX) < 2.2 ? 0 : (state.tiltX - Math.sign(state.tiltX) * 2.2);
+    targetOmega = Math.max(-2.2, Math.min(2.2, deadX * 0.095));
+  }
+
+  if (usingLabyrinth) {
+    // Režim LABYRINT 360°: písmeno sa pokojne zrovná na 0° (nulová kinetóza!)
+    const normTheta = Math.atan2(Math.sin(state.theta), Math.cos(state.theta));
+    state.theta -= normTheta * Math.min(1, dt * 4.5);
+    state.omega = 0;
+  } else {
+    state.omega += (targetOmega - state.omega) * Math.min(1, dt * 8.5);
+    state.theta += state.omega * dt;
+  }
 
   // Variabilné Extended (wdth)
   const hasAnyWdth = state.slots.some((s) => s.wdthSupported);
@@ -1775,8 +2009,23 @@ function stepPhysics(dt) {
   if (b.invuln > 0) b.invuln = Math.max(0, b.invuln - dt);
 
   const G = 420;
-  const gx = Math.sin(state.theta) * G;
-  const gy = Math.cos(state.theta) * G;
+  let gx = Math.sin(state.theta) * G;
+  let gy = Math.cos(state.theta) * G;
+
+  if (usingLabyrinth) {
+    // Priamy 360° gravitačný vektor z náklonu telefónu v ruke (po odčítaní nulového uhla)
+    const dead = 2.0;
+    const mag = Math.hypot(state.tiltX, state.tiltY);
+    if (mag > dead) {
+      const normMag = Math.min(1, (mag - dead) / 22.0);
+      const scale = (normMag * G * 1.18) / mag;
+      gx = state.tiltX * scale;
+      gy = state.tiltY * scale;
+    } else {
+      gx = 0;
+      gy = 0;
+    }
+  }
 
   const substeps = 10;
   const h = dt / substeps;
@@ -1870,6 +2119,7 @@ function stepPhysics(dt) {
       if (!state.collectedKeys.has(orb.key)) {
         state.collectedKeys.add(orb.key);
         state.score += 100;
+        haptic([14]);
         showToast(`OBJAVENÉ: ${orb.label} (+100 b)`, 2.5);
       }
     }
@@ -1900,6 +2150,7 @@ function stepPhysics(dt) {
       if (!state.collectedKeys.has(orb.key)) {
         state.collectedKeys.add(orb.key);
         state.score += 200;
+        haptic([16, 32, 22]);
         const modeName = orb.requires === 'extended'
           ? 'VARIABLE EXTENDED'
           : (orb.requires === 'italic' ? 'PRAVÁ KURZÍVA' : 'VARIABLE BOLD');
@@ -1925,6 +2176,7 @@ function stepPhysics(dt) {
         b.vy = ny * 155;
         state.score = Math.max(0, state.score - 40);
         b.invuln = 1.4;
+        haptic([48]);
         showToast('RIZIKOVÝ NÁRAZ! SPOMAĽ V ZÁKRUTE (−40 b)', 2.0);
         updateHudReadouts();
       }
@@ -1943,6 +2195,7 @@ function stepPhysics(dt) {
       qOrb.taken = true;
       if (state.collectedKeys.has(qOrb.key)) continue;
       state.collectedKeys.add(qOrb.key);
+      haptic([12, 24, 12]);
       state.activeQuiz = qOrb;
       keys.left = false;
       keys.right = false;
@@ -2417,6 +2670,41 @@ function drawFrame() {
     ctx.fillText(`REZ [I]: ${state.isItalic ? 'KURZÍVA' : 'REGULAR'}`, barX, H - 68);
   }
 
+  // Jemný ukazovateľ náklonu (vodováha) pri zapnutom senzore
+  if (state.tiltEnabled && state.phase === 'playing') {
+    const bxHud = W - 44;
+    const byHud = H - 96;
+    const rHud = 20;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(bxHud, byHud, rHud, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(24, 24, 23, 0.72)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(216, 212, 202, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Krížik stredu
+    ctx.beginPath();
+    ctx.moveTo(bxHud - 5, byHud);
+    ctx.lineTo(bxHud + 5, byHud);
+    ctx.moveTo(bxHud, byHud - 5);
+    ctx.lineTo(bxHud, byHud + 5);
+    ctx.strokeStyle = 'rgba(216, 212, 202, 0.24)';
+    ctx.stroke();
+
+    // Poloha bubliny náklonu
+    const dxB = Math.max(-1, Math.min(1, state.tiltX / 24)) * (rHud - 5);
+    const dyB = state.tiltMode === 'labyrinth'
+      ? Math.max(-1, Math.min(1, state.tiltY / 24)) * (rHud - 5)
+      : 0;
+    ctx.beginPath();
+    ctx.arc(bxHud + dxB, byHud + dyB, 4.2, 0, Math.PI * 2);
+    ctx.fillStyle = pal.accentRed;
+    ctx.fill();
+    ctx.restore();
+  }
+
   if (state.toastTimer > 0 && state.toast) {
     ctx.font = '600 11px "IBM Plex Mono", monospace';
     const tw = ctx.measureText(state.toast).width;
@@ -2465,6 +2753,7 @@ function submitDiagnosis() {
       const bonus = Math.max(80, 250 - (state.diagTries - 1) * 50);
       state.score += bonus;
     }
+    haptic([20, 35, 35]);
     state.zoomTarget = lvl.mode === 'single' ? 1.05 : 0.88;
     if (state.levelIdx + 1 >= state.campaign.length) {
       state.phase = 'all_won';
@@ -2479,6 +2768,7 @@ function submitDiagnosis() {
     updateHudReadouts();
   } else {
     state.score = Math.max(0, state.score - 30);
+    haptic([42]);
     const slovo = hits === 1 ? 'sedí' : 'sedia';
     state.diagMessage = `${hits} z 3 ${slovo} (−30 b). Otáčaj písmo ďalej a uprav výber.`;
     renderSidePanel();
@@ -2492,24 +2782,30 @@ function toggleFullscreen() {
 
   if (document.fullscreenElement) {
     document.exitFullscreen?.();
+    if (!state.tiltEnabled) releaseWakeLock();
     return;
   }
   if (state.isPseudoFs) {
     state.isPseudoFs = false;
     wrap.classList.remove('is-pseudo-fs');
+    document.body.classList.remove('is-gr-pseudo-fs');
+    if (!state.tiltEnabled) releaseWakeLock();
     requestAnimationFrame(resizeCanvas);
     return;
   }
 
+  requestWakeLock();
   if (wrap.requestFullscreen) {
     wrap.requestFullscreen().catch(() => {
       state.isPseudoFs = true;
       wrap.classList.add('is-pseudo-fs');
+      document.body.classList.add('is-gr-pseudo-fs');
       requestAnimationFrame(resizeCanvas);
     });
   } else {
     state.isPseudoFs = true;
     wrap.classList.add('is-pseudo-fs');
+    document.body.classList.add('is-gr-pseudo-fs');
     requestAnimationFrame(resizeCanvas);
   }
 }
@@ -2524,6 +2820,7 @@ function answerBonusQuiz(optionIdx) {
   if (chosen && chosen.isCorrect) {
     state.score += 150;
     state.boldEnergy = 100;
+    haptic([18, 30, 28]);
     if (state.kernTimer > 0) state.kernTimer = Math.min(10.0, state.kernTimer + 4.0);
     if (state.leadTimer > 0) state.leadTimer = Math.min(10.0, state.leadTimer + 4.0);
     showToast(`SPRÁVNE (+150 b · 100 % BOLD): ${q.why}`, 3.8);
@@ -2696,7 +2993,7 @@ function ensureShellMounted() {
   rootEl.innerHTML = `
     <div class="module-header">
       <div class="module-title-group">
-        <h2>05 / GLYPH // ROLL 3.5</h2>
+        <h2>05 / GLYPH // ROLL 4.0</h2>
         <p id="gr-header-sub">Načítavam kampaň…</p>
       </div>
       <div class="module-controls">
@@ -2720,8 +3017,11 @@ function ensureShellMounted() {
       <div class="gr-dock">
         <div class="gr-dock-left" id="gr-dock-left"></div>
         <div class="gr-dock-right">
-          <button type="button" class="btn" id="btn-gr2-pal" title="Prepína jemný (proti kinetóze) a stredný kontrast">KONTRAST: JEMNÝ</button>
-          <button type="button" class="btn" id="btn-gr2-reset" title="Vrátiť koliesko na štart [Backspace] (pozbierané body zostávajú)">↺ ŠTART</button>
+          <button type="button" class="btn" id="btn-gr2-tilt" title="Zapne ovládanie náklonom telefónu">NÁKLON: VYP</button>
+          <button type="button" class="btn" id="btn-gr2-tilt-mode" hidden title="Prepína režim Labyrint 360° a Volant">LABYRINT</button>
+          <button type="button" class="btn" id="btn-gr2-calib" hidden title="Nastaví aktuálnu polohu telefónu ako nulu">◎ NULA</button>
+          <button type="button" class="btn" id="btn-gr2-pal" title="Prepína jemný (proti kinetóze) a stredný kontrast">JEMNÝ</button>
+          <button type="button" class="btn" id="btn-gr2-reset" title="Vrátiť koliesko na štart [Backspace]">↺</button>
           <button type="button" class="btn" id="btn-gr2-fs-inner" title="Fullscreen [F]">⛶</button>
         </div>
       </div>
@@ -2741,6 +3041,11 @@ function ensureShellMounted() {
     state.paletteKey = state.paletteKey === 'calm' ? 'medium' : 'calm';
     syncLevelUI();
   });
+  rootEl.querySelector('#btn-gr2-tilt')?.addEventListener('click', toggleTilt);
+  rootEl.querySelector('#btn-gr2-tilt-mode')?.addEventListener('click', toggleTiltMode);
+  rootEl.querySelector('#btn-gr2-calib')?.addEventListener('click', calibrateTilt);
+
+  bindCanvasPinchGestures(rootEl.querySelector('#glyph-roll-canvas'));
 }
 
 function bindHoldBtn(el, keyName) {
@@ -2772,7 +3077,22 @@ function syncLevelUI() {
   if (arenaEl) arenaEl.style.backgroundColor = PALETTES[state.paletteKey].bg;
 
   const palBtn = rootEl.querySelector('#btn-gr2-pal');
-  if (palBtn) palBtn.textContent = `KONTRAST: ${PALETTES[state.paletteKey].name}`;
+  if (palBtn) palBtn.textContent = PALETTES[state.paletteKey].name;
+
+  const tiltBtn = rootEl.querySelector('#btn-gr2-tilt');
+  const tiltModeBtn = rootEl.querySelector('#btn-gr2-tilt-mode');
+  const calibBtn = rootEl.querySelector('#btn-gr2-calib');
+  if (tiltBtn) {
+    tiltBtn.textContent = state.tiltEnabled ? 'NÁKLON: ZAP' : 'NÁKLON: VYP';
+    tiltBtn.classList.toggle('btn-primary', state.tiltEnabled);
+  }
+  if (tiltModeBtn) {
+    tiltModeBtn.hidden = !state.tiltEnabled;
+    tiltModeBtn.textContent = state.tiltMode === 'labyrinth' ? 'LABYRINT 360°' : 'VOLANT';
+  }
+  if (calibBtn) {
+    calibBtn.hidden = !state.tiltEnabled;
+  }
 
   const tabsEl = rootEl.querySelector('#gr-lvl-tabs');
   if (tabsEl) {
@@ -2791,7 +3111,7 @@ function syncLevelUI() {
   const kernControls = lvl.abilities.kerning
     ? `
       <div class="gr-micro-group">
-        <span class="gr-micro-lbl">KERNING [ALT+←/→ · Q/W]</span>
+        <span class="gr-micro-lbl">${state.isTouchDevice ? 'KERNING [PINCH]' : 'KERNING [ALT+←/→]'}</span>
         <button type="button" class="btn" id="btn-gr2-k-minus">−20</button>
         <button type="button" class="btn" id="btn-gr2-k-plus">+20</button>
       </div>
@@ -2800,7 +3120,7 @@ function syncLevelUI() {
   const leadControls = lvl.abilities.leading
     ? `
       <div class="gr-micro-group">
-        <span class="gr-micro-lbl">PREKLAD [ALT+↑/↓ · Q/W]</span>
+        <span class="gr-micro-lbl">${state.isTouchDevice ? 'PREKLAD [PINCH]' : 'PREKLAD [ALT+↑/↓]'}</span>
         <button type="button" class="btn" id="btn-gr2-l-minus">−20</button>
         <button type="button" class="btn" id="btn-gr2-l-plus">+20</button>
       </div>
@@ -2856,6 +3176,9 @@ export function mount(container, ctx) {
   context = ctx;
   state.shellMounted = false;
   state.activeQuiz = null;
+  state.isTouchDevice = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window);
+  state.tiltEnabled = false;
+  state.tiltCalibrated = false;
   keys.left = false;
   keys.right = false;
   keys.bold = false;
@@ -2942,13 +3265,23 @@ export function mount(container, ctx) {
     else if (e.key === 'e' || e.key === 'E') keys.extended = false;
   };
 
-  resizeHandler = () => resizeCanvas();
+  resizeHandler = () => {
+    resizeCanvas();
+    if (state.tiltEnabled) state.tiltCalibrated = false;
+  };
   fsHandler = () => requestAnimationFrame(resizeCanvas);
+  visHandler = () => {
+    if (document.visibilityState === 'visible' && (state.tiltEnabled || document.fullscreenElement || state.isPseudoFs)) {
+      requestWakeLock();
+    }
+  };
 
   window.addEventListener('keydown', kd);
   window.addEventListener('keyup', ku);
   window.addEventListener('resize', resizeHandler);
+  window.addEventListener('orientationchange', resizeHandler);
   document.addEventListener('fullscreenchange', fsHandler);
+  document.addEventListener('visibilitychange', visHandler);
 
   ensureShellMounted();
   startLoop();
@@ -2962,13 +3295,23 @@ export function unmount() {
   state.activeQuiz = null;
   if (kd) window.removeEventListener('keydown', kd);
   if (ku) window.removeEventListener('keyup', ku);
-  if (resizeHandler) window.removeEventListener('resize', resizeHandler);
+  if (resizeHandler) {
+    window.removeEventListener('resize', resizeHandler);
+    window.removeEventListener('orientationchange', resizeHandler);
+  }
   if (fsHandler) document.removeEventListener('fullscreenchange', fsHandler);
+  if (visHandler) document.removeEventListener('visibilitychange', visHandler);
+  if (orientHandler) window.removeEventListener('deviceorientation', orientHandler, true);
+  activePointers.clear();
+  releaseWakeLock();
+  document.body.classList.remove('is-gr-pseudo-fs');
   if (document.fullscreenElement) document.exitFullscreen?.();
   kd = null;
   ku = null;
   resizeHandler = null;
   fsHandler = null;
+  visHandler = null;
+  orientHandler = null;
   rootEl = null;
   context = null;
 }

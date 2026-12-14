@@ -2,8 +2,18 @@
 <html lang="sk">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>TYPO // LAB</title>
+
+  <!-- PWA & Mobilná plná obrazovka -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#181817">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TYPO // LAB">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
 
   <!-- UI fonty + skutočné variabilné fonty (pravé osi ital, wght a wdth bez deformácií) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,6 +36,9 @@
       </nav>
 
       <div class="topbar-meta" id="topbar-meta">
+        <button type="button" class="install-pwa-btn" id="btn-install-pwa" hidden>
+          + APP
+        </button>
         <div class="meta-cell">
           <span class="meta-label">REKORD</span>
           <span class="meta-value" id="global-best">000</span>
@@ -40,7 +53,7 @@
     <main id="stage" class="stage" aria-live="polite"></main>
 
     <footer class="statusbar">
-      <span id="status-hint">OVLÁDANIE: ← → OTÁČANIE · SPACE = BOLD · E = EXTENDED · I = KURZÍVA / REGULAR · ALT+ŠÍPKY = KERNING / PREKLAD</span>
+      <span id="status-hint">OVLÁDANIE: ← → / NÁKLON · SPACE = BOLD · E = EXTENDED · I = KURZÍVA · PINCH = KERNING / PREKLAD</span>
       <span id="status-module">MODUL: INICIALIZÁCIA</span>
     </footer>
   </div>

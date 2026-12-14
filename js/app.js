@@ -44,8 +44,8 @@ const MODULES = [
   {
     id: 'glyphRoll',
     index: '05',
-    title: 'GLYPH // ROLL 3.5',
-    hint: 'OVLÁDANIE: ← → OTÁČANIE · SPACE = BOLD · E = EXTENDED · I = KURZÍVA / REGULAR · ALT+ŠÍPKY = KERNING & PREKLAD · F = FULLSCREEN',
+    title: 'GLYPH // ROLL 4.0',
+    hint: 'OVLÁDANIE: ← → / NÁKLON (LABYRINT & VOLANT) · SPACE = BOLD · E = EXTENDED · I = KURZÍVA · PINCH / ALT+ŠÍPKY = KERNING & PREKLAD · F = FULLSCREEN',
     enabled: true,
     module: glyphRollModule
   },
@@ -136,3 +136,36 @@ function switchModule(moduleId) {
 updateHeaderStats();
 // Štartujeme na 05 GLYPH // ROLL pre rýchle otestovanie nových fyzikálnych prototypov
 switchModule('glyphRoll');
+
+// ==========================================================================
+// PWA Registrácia Service Workera & Android Install Prompt
+// ==========================================================================
+if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Tichý fallback pri lokálnom preview
+    });
+  });
+}
+
+let deferredInstallPrompt = null;
+const installBtn = document.getElementById('btn-install-pwa');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (installBtn) installBtn.hidden = false;
+});
+
+installBtn?.addEventListener('click', async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  installBtn.hidden = true;
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  if (installBtn) installBtn.hidden = true;
+});
