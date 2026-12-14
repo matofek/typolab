@@ -1,20 +1,26 @@
 /**
- * MODUL 05: GLYPH // ROLL 3.0
- * Vektorovo ostrá fullscreen fyzikálna typografická hra.
+ * MODUL 05: GLYPH // ROLL 3.1
+ * Vektorovo ostrá fullscreen fyzikálna typografická hra (3 kapitoly: Znak → Slovo → Sadzba).
  *
- * Novinky v3.0:
- * - 13-úrovňová knižnica variácií (3 kapitoly: Znak → Slovo → Sadzba). Každá nová kampaň
- *   namieša čerstvú 5-kolovú zostavu písiem, znakov, anatomických názvov a diagnostických tagov.
- * - 100 % autentické variabilné písma:
- *     * Bold [SPACE] = reálna os wght (napr. 450 → 900) — ostré pätky ostávajú ako britva!
- *     * Extended [E] = reálna os wdth (100 % → 125–148 %) na variabilných fontoch (Roboto Flex, Archivo) — bez deformácie!
- * - Gulička ako otočné koliesko (knob) s červenou bodkou pri obvode a reálnou fyzikou odvaľovania.
- * - Znížený, pokojný architektonický kontrast (#2D2C2A / #B8B3A8) a plynulejšia rotácia proti kinetóze.
+ * Opravy v3.1:
+ * - Priechod cez najtenšie vlasové ťahy bez falošného obrysu:
+ *     * Reálny variabilný font (wght → 900) + pri držaní [SPACE] sa koliesko plynulo zmenší
+ *       (optický „micro-squeeze“ z polomeru 4.6 na 2.5, kolízny polomer až na 1.25),
+ *       takže hladko prejde aj 3 px vlasovým ťahom Bodoni / Playfair, zatiaľ čo pätky ostávajú ako britva.
+ * - Matematická auto-kalibrácia Kerningu (Kapitola 2) a Prekladu (Kapitola 3):
+ *     * Po načítaní reálnych fontov motor zmeria presný prienik SDF oboch znakov a dynamicky nastaví
+ *       minimum kerningu/prekladu tak, aby sa znaky zaručene spojili dostatočne širokým mostom.
+ *     * Znaky v slove (A V, T o, W A) zdieľajú jednu spoločnú základňu (baseline).
+ * - Minimalistické otočné koliesko (knob):
+ *     * Odstránený vonkajší obrys aj ryska.
+ *     * Malá červená bodka pri obvode je menšia než vnútorná stredová bodka.
  */
 
-const MASK_N = 400;
+const MASK_N = 420;
 const HALF_N = MASK_N / 2;
-const BALL_R = 5.8;
+const BALL_R_NORMAL = 4.6;
+const BALL_R_VISUAL_SQUEEZE = 2.8;
+const BALL_R_PHYS_SQUEEZE = 1.25;
 
 const CHALLENGE_POOL = {
   // POOL A1: KAPITOLA 1 — OBJAVOVANIE ANATÓMIE
@@ -33,7 +39,7 @@ const CHALLENGE_POOL = {
       brief: 'Skúmaj fragment písma otáčaním [← →]. Toto variabilné písmo má pravú os šírky — podrž [E] Extended, aby si zachytil okrový bonus mimo obrys.',
       slots: [
         {
-          char: 'S', fontSize: 300, fontFamily: '"Roboto Flex", sans-serif',
+          char: 'S', fontSize: 315, fontFamily: '"Roboto Flex", sans-serif',
           baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 148,
           baseX: 0, baseY: 0
         }
@@ -67,7 +73,7 @@ const CHALLENGE_POOL = {
       brief: 'Dvojposchodová minuskula v grotesku. Podrž [E] pre optické rozšírenie na os wdth 125 % a získaj okrový bonus mimo normálnej šírky.',
       slots: [
         {
-          char: 'a', fontSize: 325, fontFamily: '"Archivo", sans-serif',
+          char: 'a', fontSize: 335, fontFamily: '"Archivo", sans-serif',
           baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 125,
           baseX: 0, baseY: 0
         }
@@ -98,10 +104,10 @@ const CHALLENGE_POOL = {
       abilities: { extended: false, bold: true, kerning: false, leading: false },
       hazardCount: 1,
       zoom: 3.75,
-      brief: 'Klasická antikva bez osi Extended — namiesto toho využi pravý variabilný [SPACE] Bold (wght 450→800), ktorý zosilní krk a otvorí cestu k okrovým bonusom.',
+      brief: 'Klasická antikva. Podrž [SPACE] pre variabilný Bold (wght 450→800) a zúženie kolieska — hladko prejdeš úzkym krkom aj do uška.',
       slots: [
         {
-          char: 'g', fontSize: 300, fontFamily: '"EB Garamond", Georgia, serif',
+          char: 'g', fontSize: 315, fontFamily: '"EB Garamond", Georgia, serif',
           baseWght: 450, boldWght: 800, baseWdth: 100, extWdth: 100,
           baseX: 0, baseY: 0
         }
@@ -136,10 +142,10 @@ const CHALLENGE_POOL = {
       abilities: { extended: false, bold: true, kerning: false, leading: false },
       hazardCount: 2,
       zoom: 3.75,
-      brief: 'Skutočný variabilný Bodoni: podrž [SPACE] pre plynulý prechod wght 450→900 — pätky ostanú ostré ako britva! Nájdi anatomické časti naslepo.',
+      brief: 'Skutočný variabilný Bodoni: podrž [SPACE] pre plynulý wght 450→900 a stiahnutie kolieska, aby si prešiel cez vlasový ťah bez deformácie pätiek.',
       slots: [
         {
-          char: 'R', fontSize: 300, fontFamily: '"Bodoni Moda", serif',
+          char: 'R', fontSize: 315, fontFamily: '"Bodoni Moda", serif',
           baseWght: 450, boldWght: 900, baseWdth: 100, extWdth: 100,
           baseX: 0, baseY: 0
         }
@@ -170,10 +176,10 @@ const CHALLENGE_POOL = {
       abilities: { extended: false, bold: true, kerning: false, leading: false },
       hazardCount: 2,
       zoom: 3.70,
-      brief: 'Tenký vrchol a spodok oválu vyžaduje [SPACE] Variable Bold (wght 450→900). Nájdi chvost a zvislé drieky tieňovania naslepo.',
+      brief: 'Tenký vrchol a spodok oválu vyžaduje [SPACE] (Variable Bold + zúženie kolieska). Nájdi chvost a zvislé oblúky naslepo.',
       slots: [
         {
-          char: 'Q', fontSize: 275, fontFamily: '"Playfair Display", serif',
+          char: 'Q', fontSize: 290, fontFamily: '"Playfair Display", serif',
           baseWght: 450, boldWght: 900, baseWdth: 100, extWdth: 100,
           baseX: 0, baseY: 0
         }
@@ -204,10 +210,10 @@ const CHALLENGE_POOL = {
       abilities: { extended: false, bold: true, kerning: false, leading: false },
       hazardCount: 2,
       zoom: 3.75,
-      brief: 'Expresívna organická antikva s guľôčkovými a mäkkými zakončeniami. Preskúmaj horný doťah, diagonálne rameno a nohu.',
+      brief: 'Expresívna organická antikva s mäkkými zakončeniami. Preskúmaj horný doťah, diagonálne rameno a nohu.',
       slots: [
         {
-          char: 'k', fontSize: 300, fontFamily: '"Fraunces", Georgia, serif',
+          char: 'k', fontSize: 315, fontFamily: '"Fraunces", Georgia, serif',
           baseWght: 450, boldWght: 900, baseWdth: 100, extWdth: 100,
           baseX: 0, baseY: 0
         }
@@ -238,10 +244,10 @@ const CHALLENGE_POOL = {
       abilities: { extended: false, bold: true, kerning: false, leading: false },
       hazardCount: 2,
       zoom: 3.70,
-      brief: 'Kaligrafický ampersand (ligatúra „Et“). Pomocou [SPACE] Variable Bold prejdi cez jemné kríženie ťahov do oboch slučiek.',
+      brief: 'Kaligrafický ampersand (ligatúra „Et“). Pomocou [SPACE] prejdi cez jemné kríženie ťahov do oboch slučiek.',
       slots: [
         {
-          char: '&', fontSize: 295, fontFamily: '"Cormorant Garamond", Georgia, serif',
+          char: '&', fontSize: 310, fontFamily: '"Cormorant Garamond", Georgia, serif',
           baseWght: 500, boldWght: 700, baseWdth: 100, extWdth: 100,
           baseX: 0, baseY: 0
         }
@@ -263,7 +269,7 @@ const CHALLENGE_POOL = {
     }
   ],
 
-  // POOL B: KAPITOLA 2 — SLOVO & KERNING (Alt + ←/→ s 10s odpočtom)
+  // POOL B: KAPITOLA 2 — SLOVO & KERNING (auto-kalibrovaný prienik + zdieľaná základňa!)
   ch2_kerning: [
     {
       id: 'ch2-AV-playfair',
@@ -276,13 +282,11 @@ const CHALLENGE_POOL = {
       abilities: { extended: false, bold: true, kerning: true, leading: false },
       hazardCount: 2,
       zoom: 3.10,
-      kernMin: -180,
-      kernMax: 40,
       kernScalePx: 0.50,
-      brief: 'Stiahni KERNING do mínusu cez [Alt + ←] (alebo Q / −20), kým sa ramená A a V nespoja! Máš 10 s prejsť do druhého písmena skôr, než odskočia späť.',
+      brief: 'Stiahni KERNING do mínusu cez [Alt + ←] (alebo Q / −20), kým sa ramená A a V pevne nespoja! Máš 10 s prejsť do druhého písmena skôr, než odskočia späť.',
       slots: [
-        { char: 'A', fontSize: 275, fontFamily: '"Playfair Display", serif', baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: -112, baseY: 0 },
-        { char: 'V', fontSize: 275, fontFamily: '"Playfair Display", serif', baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: 112, baseY: 0 }
+        { char: 'A', fontSize: 280, fontFamily: '"Playfair Display", serif', baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: -110, baseY: 0 },
+        { char: 'V', fontSize: 280, fontFamily: '"Playfair Display", serif', baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: 110, baseY: 0 }
       ],
       spawnAnchor: { slot: 0, rx: -0.42, ry: 0.88 },
       anatomyTargets: [
@@ -310,15 +314,13 @@ const CHALLENGE_POOL = {
       abilities: { extended: false, bold: true, kerning: true, leading: false },
       hazardCount: 2,
       zoom: 3.15,
-      kernMin: -180,
-      kernMax: 40,
       kernScalePx: 0.50,
-      brief: 'Pod pravým ramenom verzálky T vzniká optická diera. Zasuň minuskulu pod rameno cez [Alt + ←] (Q / −20) a využi 10 s okno na prechod!',
+      brief: 'Pod ramenom verzálky T vzniká optická diera. Zasuň „o“ pod T cez [Alt + ←] (Q / −20), kým sa driek a oblúk nespoja, a využi 10 s okno na prechod!',
       slots: [
-        { char: 'T', fontSize: 280, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: -95, baseY: 0 },
-        { char: 'o', fontSize: 280, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: 95, baseY: 36 }
+        { char: 'T', fontSize: 285, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: -94, baseY: 0 },
+        { char: 'o', fontSize: 285, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: 94, baseY: 0 }
       ],
-      spawnAnchor: { slot: 0, rx: 0.0, ry: 0.86 },
+      spawnAnchor: { slot: 0, rx: 0.0, ry: 0.84 },
       anatomyTargets: [
         { id: 'a1', slot: 0, label: 'HORNÉ RAMENO „T“ (ARM)', rx: -0.60, ry: 0.14 },
         { id: 'a2', slot: 1, label: 'ĽAVÝ OBLÚK „o“', rx: -0.78, ry: 0.50 },
@@ -344,13 +346,11 @@ const CHALLENGE_POOL = {
       abilities: { extended: true, bold: true, kerning: true, leading: false },
       hazardCount: 2,
       zoom: 2.95,
-      kernMin: -180,
-      kernMax: 40,
       kernScalePx: 0.52,
-      brief: 'Kombinuj záporný KERNING [Alt + ←] a pravé [E] Extended (os wdth), aby si premostil šikmú medzeru medzi W a A!',
+      brief: 'Stiahni záporný KERNING [Alt + ←] (alebo Q / −20), aby sa šikmé ramená W a A spojili do mosta, a použi aj pravé [E] Extended!',
       slots: [
-        { char: 'W', fontSize: 255, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 132, baseX: -128, baseY: 0 },
-        { char: 'A', fontSize: 255, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 132, baseX: 128, baseY: 0 }
+        { char: 'W', fontSize: 260, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 132, baseX: -124, baseY: 0 },
+        { char: 'A', fontSize: 260, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 132, baseX: 124, baseY: 0 }
       ],
       spawnAnchor: { slot: 0, rx: -0.58, ry: 0.25 },
       anatomyTargets: [
@@ -369,7 +369,7 @@ const CHALLENGE_POOL = {
     }
   ],
 
-  // POOL C: KAPITOLA 3 — SADZBA & PREKLAD / LEADING (Alt + ↑/↓ s 10s odpočtom)
+  // POOL C: KAPITOLA 3 — SADZBA & PREKLAD / LEADING (auto-kalibrovaný vertikálny prienik!)
   ch3_leading: [
     {
       id: 'ch3-pH-playfair',
@@ -382,13 +382,11 @@ const CHALLENGE_POOL = {
       abilities: { extended: false, bold: true, kerning: false, leading: true },
       hazardCount: 2,
       zoom: 3.00,
-      leadMin: -150,
-      leadMax: 40,
-      leadScalePx: 0.58,
+      leadScalePx: 0.55,
       brief: 'Dva riadky nad sebou. Zníž PREKLAD RIADKOV cez [Alt + ↑] (Q / −20), kým dolný doťah „p“ nenarazí na spodný riadok „H“! Máš 10 s prejsť dole.',
       slots: [
-        { char: 'p', fontSize: 235, fontFamily: '"Playfair Display", serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: 0, baseY: -124 },
-        { char: 'H', fontSize: 235, fontFamily: '"Playfair Display", serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: 0, baseY: 124 }
+        { char: 'p', fontSize: 240, fontFamily: '"Playfair Display", serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: 0, baseY: -124 },
+        { char: 'H', fontSize: 240, fontFamily: '"Playfair Display", serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 100, baseX: 0, baseY: 124 }
       ],
       spawnAnchor: { slot: 0, rx: 0.35, ry: 0.36 },
       anatomyTargets: [
@@ -416,13 +414,11 @@ const CHALLENGE_POOL = {
       abilities: { extended: false, bold: true, kerning: false, leading: true },
       hazardCount: 2,
       zoom: 3.05,
-      leadMin: -150,
-      leadMax: 40,
-      leadScalePx: 0.58,
+      leadScalePx: 0.55,
       brief: 'V knižnej sadzbe s príliš tesným riadkovaním narážajú dolné doťahy do horných. Stiahni PREKLAD cez [Alt + ↑] (Q / −20) a prejdi zo slučky „g“ do doťahu „d“.',
       slots: [
-        { char: 'g', fontSize: 235, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: -12, baseY: -122 },
-        { char: 'd', fontSize: 235, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: -12, baseY: 122 }
+        { char: 'g', fontSize: 245, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: -12, baseY: -122 },
+        { char: 'd', fontSize: 245, fontFamily: '"EB Garamond", Georgia, serif', baseWght: 500, boldWght: 800, baseWdth: 100, extWdth: 100, baseX: -12, baseY: 122 }
       ],
       spawnAnchor: { slot: 0, rx: -0.25, ry: 0.34 },
       anatomyTargets: [
@@ -450,13 +446,11 @@ const CHALLENGE_POOL = {
       abilities: { extended: true, bold: true, kerning: false, leading: true },
       hazardCount: 2,
       zoom: 2.95,
-      leadMin: -150,
-      leadMax: 40,
-      leadScalePx: 0.58,
+      leadScalePx: 0.55,
       brief: 'Stiahni PREKLAD RIADKOV cez [Alt + ↑] (Q / −20) a spoj chvost „y“ s horným doťahom „b“. Nezabudni ani na okrový bonus cez pravé [E] Extended!',
       slots: [
-        { char: 'y', fontSize: 235, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 138, baseX: 0, baseY: -120 },
-        { char: 'b', fontSize: 235, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 138, baseX: 0, baseY: 120 }
+        { char: 'y', fontSize: 245, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 138, baseX: 0, baseY: -120 },
+        { char: 'b', fontSize: 245, fontFamily: '"Roboto Flex", sans-serif', baseWght: 550, boldWght: 900, baseWdth: 100, extWdth: 138, baseX: 0, baseY: 120 }
       ],
       spawnAnchor: { slot: 0, rx: -0.45, ry: 0.25 },
       anatomyTargets: [
@@ -476,14 +470,12 @@ const CHALLENGE_POOL = {
   ]
 };
 
-// Palety (Jemný anti-kinetózny kontrast vs Stredný kontrast)
 const PALETTES = {
   calm: {
     name: 'JEMNÝ',
     bg: '#2D2C2A',
     glyph: '#B8B3A8',
     wheelBody: '#2A2927',
-    wheelRim: '#585650',
     wheelHub: '#B8B3A8',
     accentRed: '#C83B2B',
     accentOchre: '#C99636',
@@ -497,7 +489,6 @@ const PALETTES = {
     bg: '#201F1E',
     glyph: '#DAD6CC',
     wheelBody: '#1F1E1D',
-    wheelRim: '#5A5852',
     wheelHub: '#DAD6CC',
     accentRed: '#D13223',
     accentOchre: '#D99B26',
@@ -536,8 +527,12 @@ let state = {
   boldEnergy: 100,
 
   kernEm: 0,
+  kernMin: -220,
+  kernMax: 40,
   kernTimer: 0,
   leadEm: 0,
+  leadMin: -220,
+  leadMax: 40,
   leadTimer: 0,
 
   slots: [],
@@ -587,6 +582,14 @@ function buildRandomCampaign() {
 
 function getLevel() {
   return state.campaign[state.levelIdx] || state.campaign[0];
+}
+
+function getCurrentPhysRadius() {
+  return BALL_R_NORMAL + (BALL_R_PHYS_SQUEEZE - BALL_R_NORMAL) * state.boldAmount;
+}
+
+function getCurrentVisualRadius() {
+  return BALL_R_NORMAL + (BALL_R_VISUAL_SQUEEZE - BALL_R_NORMAL) * state.boldAmount;
 }
 
 function formatStretchKeyword(pct) {
@@ -728,7 +731,7 @@ function sampleSDFGrid(sdf, lx, ly) {
   return top + (bot - top) * fy;
 }
 
-function buildSlotRuntime(slotDef) {
+function buildSlotRuntime(slotDef, sharedBaselineOffset = null) {
   const wdthInfo = detectWidthAxisSupport(slotDef);
 
   const probe = document.createElement('canvas');
@@ -742,7 +745,7 @@ function buildSlotRuntime(slotDef) {
   const mDesc = pCtx.measureText('pg');
   const asc = mChar.actualBoundingBoxAscent || slotDef.fontSize * 0.72;
   const desc = mChar.actualBoundingBoxDescent || slotDef.fontSize * 0.12;
-  const baselineOffset = (asc - desc) / 2;
+  const baselineOffset = sharedBaselineOffset !== null ? sharedBaselineOffset : (asc - desc) / 2;
 
   const bakeVariant = (wght, wdthPct) => {
     const c = document.createElement('canvas');
@@ -816,6 +819,80 @@ function buildSlotRuntime(slotDef) {
   };
 }
 
+/**
+ * Auto-kalibrácia minimálneho Kerningu / Prekladu:
+ * Zmeria reálne SDF oboch znakov a nájde presný posun, pri ktorom sa spoja dostatočne širokým
+ * priechodom (>= BALL_R_NORMAL + 1.5 px), aby sa gulička vždy zaručene dostala z jedného znaku do druhého!
+ */
+function calibrateBridgeRange(lvl, slots) {
+  if (slots.length < 2) return;
+  const s0 = slots[0];
+  const s1 = slots[1];
+  const targetOverlapDepth = BALL_R_NORMAL + 1.5;
+
+  if (lvl.abilities.kerning) {
+    let requiredShift = 180;
+    for (let shift = 20; shift <= 270; shift += 4) {
+      const x0 = s0.baseX + shift / 2;
+      const x1 = s1.baseX - shift / 2;
+      const yMin = Math.max(s0.bbox.minY + s0.baseY, s1.bbox.minY + s1.baseY);
+      const yMax = Math.min(s0.bbox.maxY + s0.baseY, s1.bbox.maxY + s1.baseY);
+      const xMin = Math.max(s0.bbox.minX + x0, s1.bbox.minX + x1);
+      const xMax = Math.min(s0.bbox.maxX + x0, s1.bbox.maxX + x1);
+
+      let maxBridge = -100;
+      if (xMax > xMin && yMax > yMin) {
+        for (let y = yMin; y <= yMax; y += 3) {
+          for (let x = xMin; x <= xMax; x += 3) {
+            const d0 = sampleSDFGrid(s0.sdfReg, x - x0, y - s0.baseY);
+            const d1 = sampleSDFGrid(s1.sdfReg, x - x1, y - s1.baseY);
+            const bridge = Math.min(d0, d1);
+            if (bridge > maxBridge) maxBridge = bridge;
+          }
+        }
+      }
+      if (maxBridge >= targetOverlapDepth) {
+        requiredShift = shift + 16; // pridaj komfortnú rezervu pre hladký prechod
+        break;
+      }
+    }
+    const emNeeded = Math.ceil(requiredShift / lvl.kernScalePx / 20) * 20;
+    state.kernMin = -Math.max(180, Math.min(520, emNeeded));
+    state.kernMax = 40;
+  }
+
+  if (lvl.abilities.leading) {
+    let requiredShiftY = 180;
+    for (let shift = 20; shift <= 270; shift += 4) {
+      const y0 = s0.baseY + shift / 2;
+      const y1 = s1.baseY - shift / 2;
+      const yMin = Math.max(s0.bbox.minY + y0, s1.bbox.minY + y1);
+      const yMax = Math.min(s0.bbox.maxY + y0, s1.bbox.maxY + y1);
+      const xMin = Math.max(s0.bbox.minX + s0.baseX, s1.bbox.minX + s1.baseX);
+      const xMax = Math.min(s0.bbox.maxX + s0.baseX, s1.bbox.maxX + s1.baseX);
+
+      let maxBridge = -100;
+      if (xMax > xMin && yMax > yMin) {
+        for (let y = yMin; y <= yMax; y += 3) {
+          for (let x = xMin; x <= xMax; x += 3) {
+            const d0 = sampleSDFGrid(s0.sdfReg, x - s0.baseX, y - y0);
+            const d1 = sampleSDFGrid(s1.sdfReg, x - s1.baseX, y - y1);
+            const bridge = Math.min(d0, d1);
+            if (bridge > maxBridge) maxBridge = bridge;
+          }
+        }
+      }
+      if (maxBridge >= targetOverlapDepth) {
+        requiredShiftY = shift + 16;
+        break;
+      }
+    }
+    const emNeeded = Math.ceil(requiredShiftY / lvl.leadScalePx / 20) * 20;
+    state.leadMin = -Math.max(160, Math.min(480, emNeeded));
+    state.leadMax = 40;
+  }
+}
+
 function snapInsideSlot(slot, rx, ry, useBoldForNav) {
   const { minX, maxX, minY, maxY } = slot.bbox;
   const cx = (minX + maxX) / 2;
@@ -830,7 +907,7 @@ function snapInsideSlot(slot, rx, ry, useBoldForNav) {
   for (let y = Math.floor(minY) + 4; y <= Math.ceil(maxY) - 4; y += 3) {
     for (let x = Math.floor(minX) + 4; x <= Math.ceil(maxX) - 4; x += 3) {
       const d = sampleSDFGrid(sdf, x, y);
-      if (d >= BALL_R + 2.0) {
+      if (d >= BALL_R_NORMAL + 1.4) {
         const dist = Math.hypot(x - tx, y - ty);
         if (dist < bestScore) {
           bestScore = dist;
@@ -858,7 +935,8 @@ function findVariableBonusOrbs(slot, avoidPoints) {
         if (dBold > -5.0) continue;
       }
       const dTarget = sampleSDFGrid(targetSDF, x, y);
-      if (dTarget >= BALL_R + 1.2) {
+      const minClearance = useExtMode ? BALL_R_NORMAL + 1.0 : BALL_R_PHYS_SQUEEZE + 1.5;
+      if (dTarget >= minClearance) {
         const tooClose = avoidPoints.some((p) => Math.hypot(p.lx - x, p.ly - y) < 48);
         if (!tooClose) {
           candidates.push({ lx: x, ly: y, score: -dReg * 1.5 + dTarget });
@@ -893,7 +971,7 @@ function findHazardsInSlot(slot, count, avoidPoints, useBold) {
   for (let y = Math.floor(minY) + 14; y <= Math.ceil(maxY) - 14; y += 7) {
     for (let x = Math.floor(minX) + 14; x <= Math.ceil(maxX) - 14; x += 7) {
       const d = sampleSDFGrid(sdf, x, y);
-      if (d >= BALL_R + 5.0) {
+      if (d >= BALL_R_NORMAL + 4.5) {
         const safeDist = avoidPoints.every((p) => Math.hypot(p.lx - x, p.ly - y) > 56);
         if (safeDist) cands.push({ lx: x, ly: y, d });
       }
@@ -954,7 +1032,23 @@ async function loadLevel(idx, resetScore = false) {
   state.toast = '';
   state.toastTimer = 0;
 
-  state.slots = lvl.slots.map((s) => buildSlotRuntime(s));
+  // V režime SLOVO (word) oba znaky zdieľajú jednu spoločnú základňu (baseline), aby T a o sedeli typograficky presne!
+  let sharedBaseline = null;
+  if (lvl.mode === 'word' && lvl.slots.length > 1) {
+    const probe = document.createElement('canvas');
+    probe.width = 64;
+    probe.height = 64;
+    const pCtx = probe.getContext('2d');
+    const s0 = lvl.slots[0];
+    applyVariableFont(pCtx, s0, s0.baseWght, 100, true);
+    const mPair = pCtx.measureText(lvl.slots.map((s) => s.char).join('') + 'H');
+    const asc = mPair.actualBoundingBoxAscent || s0.fontSize * 0.72;
+    const desc = mPair.actualBoundingBoxDescent || s0.fontSize * 0.12;
+    sharedBaseline = (asc - desc) / 2;
+  }
+
+  state.slots = lvl.slots.map((s) => buildSlotRuntime(s, sharedBaseline));
+  calibrateBridgeRange(lvl, state.slots);
 
   const useBold = lvl.abilities.bold;
   const spawnSlot = state.slots[lvl.spawnAnchor.slot];
@@ -1016,7 +1110,7 @@ async function loadLevel(idx, resetScore = false) {
 function adjustKerning(deltaEm) {
   const lvl = getLevel();
   if (state.phase !== 'playing' || !lvl.abilities.kerning) return;
-  const next = Math.max(lvl.kernMin, Math.min(lvl.kernMax, state.kernEm + deltaEm));
+  const next = Math.max(state.kernMin, Math.min(state.kernMax, state.kernEm + deltaEm));
   if (next === state.kernEm) return;
   state.kernEm = next;
   state.kernTimer = state.kernEm !== 0 ? 10.0 : 0;
@@ -1025,7 +1119,7 @@ function adjustKerning(deltaEm) {
 function adjustLeading(deltaEm) {
   const lvl = getLevel();
   if (state.phase !== 'playing' || !lvl.abilities.leading) return;
-  const next = Math.max(lvl.leadMin, Math.min(lvl.leadMax, state.leadEm + deltaEm));
+  const next = Math.max(state.leadMin, Math.min(state.leadMax, state.leadEm + deltaEm));
   if (next === state.leadEm) return;
   state.leadEm = next;
   state.leadTimer = state.leadEm !== 0 ? 10.0 : 0;
@@ -1125,6 +1219,7 @@ function stepPhysics(dt) {
   state.omega += (targetOmega - state.omega) * Math.min(1, dt * 8.5);
   state.theta += state.omega * dt;
 
+  // Variabilné Extended (wdth)
   const hasAnyWdth = state.slots.some((s) => s.wdthSupported);
   const wantExt = hasAnyWdth && lvl.abilities.extended && keys.extended;
   const targetExt = wantExt ? 1.0 : 0.0;
@@ -1141,21 +1236,24 @@ function stepPhysics(dt) {
     }
   }
 
+  // Variabilné Bold (wght) + plynulý micro-squeeze kolieska pre prechod vlasovými ťahmi!
   const wantBold = lvl.abilities.bold && keys.bold && state.boldEnergy > 2;
   if (wantBold) {
-    state.boldAmount += (1 - state.boldAmount) * Math.min(1, dt * 9.0);
-    state.boldEnergy = Math.max(0, state.boldEnergy - dt * 24);
+    state.boldAmount += (1 - state.boldAmount) * Math.min(1, dt * 9.5);
+    state.boldEnergy = Math.max(0, state.boldEnergy - dt * 22);
   } else {
     const nextBold = state.boldAmount + (0 - state.boldAmount) * Math.min(1, dt * 8.0);
+    const nextPhysR = BALL_R_NORMAL + (BALL_R_PHYS_SQUEEZE - BALL_R_NORMAL) * nextBold;
     const dAtNext = sampleWorldSDF(state.ball.x, state.ball.y, nextBold, state.extAmount).d;
-    if (dAtNext >= BALL_R - 0.5 || nextBold >= state.boldAmount) {
+    // Ak je koliesko uprostred vlasového ťahu, počká s roztiahnutím, kým vyjde do širšieho priestoru!
+    if (dAtNext >= nextPhysR - 0.3 || nextBold >= state.boldAmount) {
       state.boldAmount = nextBold;
-    } else {
-      state.boldAmount = Math.max(nextBold, state.boldAmount - dt * 0.35);
     }
-    state.boldEnergy = Math.min(100, state.boldEnergy + dt * 24);
+    state.boldEnergy = Math.min(100, state.boldEnergy + dt * 26);
   }
 
+  const physR = getCurrentPhysRadius();
+  const visR = getCurrentVisualRadius();
   const b = state.ball;
   if (b.invuln > 0) b.invuln = Math.max(0, b.invuln - dt);
 
@@ -1163,7 +1261,7 @@ function stepPhysics(dt) {
   const gx = Math.sin(state.theta) * G;
   const gy = Math.cos(state.theta) * G;
 
-  const substeps = 8;
+  const substeps = 10;
   const h = dt / substeps;
   let touchedWall = false;
 
@@ -1187,46 +1285,46 @@ function stepPhysics(dt) {
     for (let iter = 0; iter < 5; iter += 1) {
       const res = sampleWorldSDF(b.x, b.y);
       if (res.d > 0) b.ownerIdx = res.ownerIdx;
-      if (res.d >= BALL_R) break;
+      if (res.d >= physR) break;
 
-      const eps = 1.25;
+      const eps = 1.1;
       const nxRaw = sampleWorldSDF(b.x + eps, b.y).d - sampleWorldSDF(b.x - eps, b.y).d;
       const nyRaw = sampleWorldSDF(b.x, b.y + eps).d - sampleWorldSDF(b.x, b.y - eps).d;
       const len = Math.hypot(nxRaw, nyRaw);
 
-      if (len > 0.20) {
+      if (len > 0.18) {
         const nx = nxRaw / len;
         const ny = nyRaw / len;
-        const pen = BALL_R - res.d;
-        b.x += nx * Math.min(pen * 0.78, 2.4);
-        b.y += ny * Math.min(pen * 0.78, 2.4);
+        const pen = physR - res.d;
+        b.x += nx * Math.min(pen * 0.78, 2.0);
+        b.y += ny * Math.min(pen * 0.78, 2.0);
 
         if (iter === 0) {
           touchedWall = true;
           const tx = -ny;
           const ty = nx;
           const vt = b.vx * tx + b.vy * ty;
-          const targetSpin = vt / BALL_R;
+          const targetSpin = vt / visR;
           b.spinOmega += (targetSpin - b.spinOmega) * 0.45;
 
           const vn = b.vx * nx + b.vy * ny;
           if (vn < 0) {
-            b.vx -= (1 + 0.12) * vn * nx;
-            b.vy -= (1 + 0.12) * vn * ny;
+            b.vx -= (1 + 0.10) * vn * nx;
+            b.vy -= (1 + 0.10) * vn * ny;
           }
         }
       } else {
-        b.vx *= 0.85;
-        b.vy *= 0.85;
+        b.vx *= 0.90;
+        b.vy *= 0.90;
         break;
       }
     }
 
     const finalCheck = sampleWorldSDF(b.x, b.y);
-    if (finalCheck.d >= BALL_R * 0.80) {
+    if (finalCheck.d >= physR * 0.72) {
       b.safeX = b.x;
       b.safeY = b.y;
-    } else if (finalCheck.d < BALL_R * 0.35) {
+    } else if (finalCheck.d < 0.25) {
       b.x = b.safeX;
       b.y = b.safeY;
       b.vx *= -0.15;
@@ -1249,7 +1347,7 @@ function stepPhysics(dt) {
     const wScale = sl.wdthSupported ? 1 + ((sl.extWdth - 100) / 100) * state.extAmount : 1;
     const ox = sl.curX + orb.lx * wScale;
     const oy = sl.curY + orb.ly;
-    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 7.5) {
+    if (Math.hypot(b.x - ox, b.y - oy) < visR + 7.5) {
       orb.taken = true;
       orb.revealTimer = 4.5;
       state.score += 100;
@@ -1276,7 +1374,7 @@ function stepPhysics(dt) {
     const sl = state.slots[orb.slotIdx];
     const ox = sl.curX + orb.lx;
     const oy = sl.curY + orb.ly;
-    if (Math.hypot(b.x - ox, b.y - oy) < BALL_R + 5.5) {
+    if (Math.hypot(b.x - ox, b.y - oy) < visR + 5.5) {
       orb.taken = true;
       state.score += 200;
       const modeName = orb.requires === 'extended' ? 'VARIABLE EXTENDED' : 'VARIABLE BOLD';
@@ -1294,7 +1392,7 @@ function stepPhysics(dt) {
       const hx = sl.curX + hz.lx * wScale;
       const hy = sl.curY + hz.ly;
       const dist = Math.hypot(b.x - hx, b.y - hy);
-      if (dist < BALL_R + 7.5 && speed > 95) {
+      if (dist < visR + 7.2 && speed > 95) {
         const nx = (b.x - hx) / (dist || 1);
         const ny = (b.y - hy) / (dist || 1);
         b.vx = nx * 155;
@@ -1338,7 +1436,7 @@ function drawFrame() {
     ctx.fillStyle = 'rgba(216, 212, 202, 0.72)';
     ctx.font = '600 12px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('NAČÍTAVAM VARIABILNÉ PÍSMO A VEKTOROVÉ METRIKY…', W / 2, H / 2);
+    ctx.fillText('NAČÍTAVAM VARIABILNÉ PÍSMO A KALIBRUJEM METRIKY…', W / 2, H / 2);
     ctx.restore();
     return;
   }
@@ -1420,7 +1518,7 @@ function drawFrame() {
     ctx.restore();
   });
 
-  // 2. Čistý vektorový render autentického variabilného fontu (pravé osi wght a wdth)
+  // 2. Čistý vektorový render autentického variabilného fontu
   state.slots.forEach((sl) => {
     const curWght = sl.baseWght + (sl.boldWght - sl.baseWght) * state.boldAmount;
     const curWdth = sl.wdthSupported ? 100 + (sl.extWdth - 100) * state.extAmount : 100;
@@ -1447,13 +1545,13 @@ function drawFrame() {
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(ox, oy, 7.0 * pulse, 0, Math.PI * 2);
+    ctx.arc(ox, oy, 6.4 * pulse, 0, Math.PI * 2);
     ctx.strokeStyle = pal.accentOchre;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.1;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(ox, oy, 3.6, 0, Math.PI * 2);
+    ctx.arc(ox, oy, 3.2, 0, Math.PI * 2);
     ctx.fillStyle = pal.accentOchre;
     ctx.fill();
     ctx.restore();
@@ -1470,13 +1568,13 @@ function drawFrame() {
       const pulse = 1 + Math.sin(now * 1.5) * 0.10;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(ox, oy, 7.4 * pulse, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 6.8 * pulse, 0, Math.PI * 2);
       ctx.strokeStyle = pal.accentRed;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.3;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(ox, oy, 3.7, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 3.4, 0, Math.PI * 2);
       ctx.fillStyle = pal.accentRed;
       ctx.fill();
       ctx.restore();
@@ -1509,64 +1607,49 @@ function drawFrame() {
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(hx, hy, 7.0, 0, Math.PI * 2);
+    ctx.arc(hx, hy, 6.4, 0, Math.PI * 2);
     ctx.fillStyle = pal.bg;
     ctx.fill();
     ctx.strokeStyle = pal.accentRed;
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([2.4, 2]);
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([2.2, 2]);
     ctx.stroke();
 
     ctx.setLineDash([]);
     ctx.strokeStyle = pal.accentRed;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(hx - 2.5, hy - 2.5);
-    ctx.lineTo(hx + 2.5, hy + 2.5);
-    ctx.moveTo(hx + 2.5, hy - 2.5);
-    ctx.lineTo(hx - 2.5, hy + 2.5);
+    ctx.moveTo(hx - 2.3, hy - 2.3);
+    ctx.lineTo(hx + 2.3, hy + 2.3);
+    ctx.moveTo(hx + 2.3, hy - 2.3);
+    ctx.lineTo(hx - 2.3, hy + 2.3);
     ctx.stroke();
     ctx.restore();
   });
 
-  // 6. Otočné koliesko (knob) s červenou bodkou pri obvode
+  // 6. MINIMALISTICKÉ OTOČNÉ KOLIESKO (bez vonkajšieho obrysu; červená bodka menšia než stredová)
+  const visR = getCurrentVisualRadius();
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.spinAngle);
 
-  if (b.invuln > 0) {
-    ctx.beginPath();
-    ctx.arc(0, 0, BALL_R + 2.6, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(200, 59, 43, 0.60)';
-    ctx.lineWidth = 1.0;
-    ctx.stroke();
-  }
-
+  // Čisté tmavé telo kolieska — BEZ vonkajšieho obrysu
   ctx.beginPath();
-  ctx.arc(0, 0, BALL_R, 0, Math.PI * 2);
+  ctx.arc(0, 0, visR, 0, Math.PI * 2);
   ctx.fillStyle = pal.wheelBody;
   ctx.fill();
 
+  // Vnútorný stredový bod (väčší)
+  const hubR = visR * 0.25;
   ctx.beginPath();
-  ctx.arc(0, 0, BALL_R - 0.55, 0, Math.PI * 2);
-  ctx.strokeStyle = state.extAmount > 0.25 ? pal.accentOchre : pal.wheelRim;
-  ctx.lineWidth = 0.9;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(0, 0, 1.1, 0, Math.PI * 2);
+  ctx.arc(0, 0, hubR, 0, Math.PI * 2);
   ctx.fillStyle = pal.wheelHub;
   ctx.fill();
 
+  // Maličká červená bodka pri obvode (menšia než vnútorná stredová bodka!)
+  const pipR = hubR * 0.62;
   ctx.beginPath();
-  ctx.moveTo(1.5, 0);
-  ctx.lineTo(BALL_R - 2.4, 0);
-  ctx.strokeStyle = 'rgba(184, 179, 168, 0.35)';
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(BALL_R * 0.58, 0, 1.75, 0, Math.PI * 2);
+  ctx.arc(visR * 0.64, 0, pipR, 0, Math.PI * 2);
   ctx.fillStyle = pal.accentRed;
   ctx.fill();
 
@@ -1645,7 +1728,7 @@ function drawFrame() {
   const microY = listStartY + state.redOrbs.length * 18 + 18;
   if (lvl.abilities.kerning) {
     ctx.fillStyle = state.kernEm < 0 ? pal.accentRed : 'rgba(216, 212, 202, 0.82)';
-    ctx.fillText(`KERNING: ${state.kernEm} / 1000 EM`, 18, microY);
+    ctx.fillText(`KERNING: ${state.kernEm} / 1000 EM (MIN ${state.kernMin})`, 18, microY);
     if (state.kernTimer > 0) {
       ctx.fillStyle = pal.accentRed;
       ctx.fillText(`NÁVRAT O: ${state.kernTimer.toFixed(1)} s`, 18, microY + 18);
@@ -1657,7 +1740,7 @@ function drawFrame() {
   }
   if (lvl.abilities.leading) {
     ctx.fillStyle = state.leadEm < 0 ? pal.accentRed : 'rgba(216, 212, 202, 0.82)';
-    ctx.fillText(`PREKLAD (LEADING): ${state.leadEm > 0 ? '+' : ''}${state.leadEm}`, 18, microY);
+    ctx.fillText(`PREKLAD: ${state.leadEm > 0 ? '+' : ''}${state.leadEm} (MIN ${state.leadMin})`, 18, microY);
     if (state.leadTimer > 0) {
       ctx.fillStyle = pal.accentRed;
       ctx.fillText(`NÁVRAT O: ${state.leadTimer.toFixed(1)} s`, 18, microY + 18);
@@ -1671,12 +1754,12 @@ function drawFrame() {
   let barX = 18;
   if (lvl.abilities.bold) {
     ctx.fillStyle = 'rgba(216, 212, 202, 0.72)';
-    ctx.fillText('BOLD WGHT [SPACE]', barX, H - 78);
+    ctx.fillText('BOLD + PRIECHOD [SPACE]', barX, H - 78);
     ctx.fillStyle = 'rgba(216, 212, 202, 0.16)';
-    ctx.fillRect(barX, H - 70, 124, 6);
+    ctx.fillRect(barX, H - 70, 146, 6);
     ctx.fillStyle = state.boldAmount > 0.2 ? pal.accentRed : '#B8B3A8';
-    ctx.fillRect(barX, H - 70, Math.round(1.24 * state.boldEnergy), 6);
-    barX += 144;
+    ctx.fillRect(barX, H - 70, Math.round(1.46 * state.boldEnergy), 6);
+    barX += 166;
   }
   if (sl0.wdthSupported && lvl.abilities.extended) {
     ctx.fillStyle = state.extAmount > 0.2 ? pal.accentOchre : 'rgba(216, 212, 202, 0.72)';
@@ -1923,7 +2006,7 @@ function renderUI() {
   rootEl.innerHTML = `
     <div class="module-header">
       <div class="module-title-group">
-        <h2>05 / GLYPH // ROLL 3.0</h2>
+        <h2>05 / GLYPH // ROLL 3.1</h2>
         <p>${lvl.chapter} · 0${state.levelIdx + 1} / ${lvl.title}</p>
       </div>
       <div class="module-controls">
@@ -1948,7 +2031,7 @@ function renderUI() {
           <button type="button" class="btn" id="btn-gr2-rot-l">← DOĽAVA</button>
           <button type="button" class="btn" id="btn-gr2-rot-r">DOPRAVA →</button>
           ${showExtendedBtn ? '<button type="button" class="btn" id="btn-gr2-ext">EXTENDED WDTH [E]</button>' : ''}
-          ${lvl.abilities.bold ? '<button type="button" class="btn" id="btn-gr2-bold">BOLD WGHT [SPACE]</button>' : ''}
+          ${lvl.abilities.bold ? '<button type="button" class="btn" id="btn-gr2-bold">BOLD + PRIECHOD [SPACE]</button>' : ''}
           ${kernControls}
           ${leadControls}
         </div>
@@ -1961,7 +2044,7 @@ function renderUI() {
     </div>
 
     <div class="press-inspector" style="margin-top: 14px;">
-      <div class="feedback-status">ZADANIE KOLA · 100 % VARIABILNÉ FONTY (BEZ FALOŠNÉHO OBRYSU A DEFORMÁCIE)</div>
+      <div class="feedback-status">ZADANIE KOLA · PRAVÉ VARIABILNÉ FONTY + AUTO-KALIBRÁCIA MOSTOV</div>
       <p class="feedback-note" style="font-size: 14px; margin-top: 6px;">${lvl.brief}</p>
     </div>
   `;
