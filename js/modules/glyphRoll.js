@@ -1,5 +1,5 @@
 /**
- * MODUL 05: GLYPH // ROLL 3.1
+ * MODUL 05: GLYPH // ROLL 3.2
  * Vektorovo ostrá fullscreen fyzikálna typografická hra (3 kapitoly: Znak → Slovo → Sadzba).
  *
  * Opravy v3.1:
@@ -16,11 +16,13 @@
  *     * Malá červená bodka pri obvode je menšia než vnútorná stredová bodka.
  */
 
-const MASK_N = 420;
-const HALF_N = MASK_N / 2;
+const WORLD_SPAN = 420;
+const WORLD_HALF = WORLD_SPAN / 2;
+const MASK_N = 640;
+const PX_PER_UNIT = MASK_N / WORLD_SPAN;
 const BALL_R_NORMAL = 4.6;
-const BALL_R_VISUAL_SQUEEZE = 2.8;
-const BALL_R_PHYS_SQUEEZE = 1.25;
+const BALL_R_VISUAL_SQUEEZE = 2.15;
+const BALL_R_PHYS_SQUEEZE = 0.50;
 
 const CHALLENGE_POOL = {
   // POOL A1: KAPITOLA 1 — OBJAVOVANIE ANATÓMIE
@@ -694,10 +696,31 @@ function computeUnsignedChamfer(bin, N, targetVal) {
       d[idx] = v;
     }
   }
+  const invScale = 1 / (3.0 * PX_PER_UNIT);
   for (let i = 0; i < N * N; i += 1) {
-    d[i] = d[i] >= INF * 0.5 ? 0 : d[i] / 3.0;
+    d[i] = d[i] >= INF * 0.5 ? 0 : d[i] * invScale;
   }
   return d;
+}
+
+function dilateBinaryMask1px(bin, N) {
+  const out = new Uint8Array(N * N);
+  for (let y = 1; y < N - 1; y += 1) {
+    const row = y * N;
+    for (let x = 1; x < N - 1; x += 1) {
+      const i = row + x;
+      if (
+        bin[i] ||
+        bin[i - 1] || bin[i + 1] ||
+        bin[i - N] || bin[i + N] ||
+        bin[i - N - 1] || bin[i - N + 1] ||
+        bin[i + N - 1] || bin[i + N + 1]
+      ) {
+        out[i] = 1;
+      }
+    }
+  }
+  return out;
 }
 
 function computeSignedDistanceField(bin, N) {
@@ -711,11 +734,11 @@ function computeSignedDistanceField(bin, N) {
 }
 
 function sampleSDFGrid(sdf, lx, ly) {
-  const x = lx + HALF_N;
-  const y = ly + HALF_N;
+  const x = (lx + WORLD_HALF) * PX_PER_UNIT;
+  const y = (ly + WORLD_HALF) * PX_PER_UNIT;
   if (x < 1 || y < 1 || x >= MASK_N - 2 || y >= MASK_N - 2) {
-    const dx = Math.max(0, 1 - x, x - (MASK_N - 2));
-    const dy = Math.max(0, 1 - y, y - (MASK_N - 2));
+    const dx = Math.max(0, 1 - x, x - (MASK_N - 2)) / PX_PER_UNIT;
+    const dy = Math.max(0, 1 - y, y - (MASK_N - 2)) / PX_PER_UNIT;
     return -120 - Math.hypot(dx, dy);
   }
   const ix = Math.floor(x);
@@ -747,7 +770,7 @@ function buildSlotRuntime(slotDef, sharedBaselineOffset = null) {
   const desc = mChar.actualBoundingBoxDescent || slotDef.fontSize * 0.12;
   const baselineOffset = sharedBaselineOffset !== null ? sharedBaselineOffset : (asc - desc) / 2;
 
-  const bakeVariant = (wght, wdthPct) => {
+  const bakeVariant = (wght, wdthPct, isHairlinePass = false) => {
     const c = document.createElement('canvas');
     c.width = MASK_N;
     c.height = MASK_N;
@@ -755,13 +778,17 @@ function buildSlotRuntime(slotDef, sharedBaselineOffset = null) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, MASK_N, MASK_N);
 
+    ctx.save();
+    ctx.scale(PX_PER_UNIT, PX_PER_UNIT);
     applyVariableFont(ctx, slotDef, wght, wdthPct, wdthInfo.usePercent);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#FFF';
-    ctx.fillText(slotDef.char, HALF_N, HALF_N + baselineOffset);
+    ctx.fillText(slotDef.char, WORLD_HALF, WORLD_HALF + baselineOffset);
+    ctx.restore();
 
     const data = ctx.getImageData(0, 0, MASK_N, MASK_N).data;
+    const threshold = isHairlinePass ? 28 : 56;
     const bin = new Uint8Array(MASK_N * MASK_N);
     let minX = MASK_N;
     let maxX = 0;
@@ -770,7 +797,7 @@ function buildSlotRuntime(slotDef, sharedBaselineOffset = null) {
     for (let y = 0; y < MASK_N; y += 1) {
       for (let x = 0; x < MASK_N; x += 1) {
         const idx = y * MASK_N + x;
-        if (data[idx * 4] > 128) {
+        if (data[idx * 4] > threshold) {
           bin[idx] = 1;
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
@@ -780,21 +807,24 @@ function buildSlotRuntime(slotDef, sharedBaselineOffset = null) {
       }
     }
 
+    // Pri stlačenom [SPACE] (Bold + Priechod) mierna 1px neviditeľná fyzikálna dilatácia spojí aj 0.5px vlasové ťahy Bodoni
+    const physBin = isHairlinePass ? dilateBinaryMask1px(bin, MASK_N) : bin;
+
     return {
-      sdf: computeSignedDistanceField(bin, MASK_N),
+      sdf: computeSignedDistanceField(physBin, MASK_N),
       bbox: {
-        minX: minX - HALF_N,
-        maxX: maxX - HALF_N,
-        minY: minY - HALF_N,
-        maxY: maxY - HALF_N
+        minX: minX / PX_PER_UNIT - WORLD_HALF,
+        maxX: maxX / PX_PER_UNIT - WORLD_HALF,
+        minY: minY / PX_PER_UNIT - WORLD_HALF,
+        maxY: maxY / PX_PER_UNIT - WORLD_HALF
       }
     };
   };
 
-  const vReg = bakeVariant(slotDef.baseWght, 100);
-  const vBold = bakeVariant(slotDef.boldWght, 100);
-  const vExt = wdthInfo.supported ? bakeVariant(slotDef.baseWght, slotDef.extWdth) : null;
-  const vBoldExt = wdthInfo.supported ? bakeVariant(slotDef.boldWght, slotDef.extWdth) : null;
+  const vReg = bakeVariant(slotDef.baseWght, 100, false);
+  const vBold = bakeVariant(slotDef.boldWght, 100, true);
+  const vExt = wdthInfo.supported ? bakeVariant(slotDef.baseWght, slotDef.extWdth, false) : null;
+  const vBoldExt = wdthInfo.supported ? bakeVariant(slotDef.boldWght, slotDef.extWdth, true) : null;
 
   return {
     ...slotDef,
@@ -1287,17 +1317,17 @@ function stepPhysics(dt) {
       if (res.d > 0) b.ownerIdx = res.ownerIdx;
       if (res.d >= physR) break;
 
-      const eps = 1.1;
+      const eps = Math.max(0.62, Math.min(1.1, physR * 0.45));
       const nxRaw = sampleWorldSDF(b.x + eps, b.y).d - sampleWorldSDF(b.x - eps, b.y).d;
       const nyRaw = sampleWorldSDF(b.x, b.y + eps).d - sampleWorldSDF(b.x, b.y - eps).d;
       const len = Math.hypot(nxRaw, nyRaw);
 
-      if (len > 0.18) {
+      if (len > 0.14) {
         const nx = nxRaw / len;
         const ny = nyRaw / len;
         const pen = physR - res.d;
-        b.x += nx * Math.min(pen * 0.78, 2.0);
-        b.y += ny * Math.min(pen * 0.78, 2.0);
+        b.x += nx * Math.min(pen * 0.78, 1.8);
+        b.y += ny * Math.min(pen * 0.78, 1.8);
 
         if (iter === 0) {
           touchedWall = true;
@@ -1314,17 +1344,17 @@ function stepPhysics(dt) {
           }
         }
       } else {
-        b.vx *= 0.90;
-        b.vy *= 0.90;
+        b.vx *= 0.92;
+        b.vy *= 0.92;
         break;
       }
     }
 
     const finalCheck = sampleWorldSDF(b.x, b.y);
-    if (finalCheck.d >= physR * 0.72) {
+    if (finalCheck.d >= Math.min(physR * 0.72, 0.42)) {
       b.safeX = b.x;
       b.safeY = b.y;
-    } else if (finalCheck.d < 0.25) {
+    } else if (finalCheck.d < -0.35) {
       b.x = b.safeX;
       b.y = b.safeY;
       b.vx *= -0.15;
@@ -2006,7 +2036,7 @@ function renderUI() {
   rootEl.innerHTML = `
     <div class="module-header">
       <div class="module-title-group">
-        <h2>05 / GLYPH // ROLL 3.1</h2>
+        <h2>05 / GLYPH // ROLL 3.2</h2>
         <p>${lvl.chapter} · 0${state.levelIdx + 1} / ${lvl.title}</p>
       </div>
       <div class="module-controls">
