@@ -1,5 +1,5 @@
 /**
- * MODUL 05: GLYPH // ROLL 3.3
+ * MODUL 05: GLYPH // ROLL 3.4
  * Vektorovo ostrá fullscreen fyzikálna typografická hra (3 kapitoly: Znak → Slovo → Sadzba).
  *
  * Opravy v3.1:
@@ -18,7 +18,7 @@
 
 const WORLD_SPAN = 420;
 const WORLD_HALF = WORLD_SPAN / 2;
-const MASK_N = 640;
+const MASK_N = 560;
 const PX_PER_UNIT = MASK_N / WORLD_SPAN;
 const BALL_R_NORMAL = 4.6;
 const BALL_R_VISUAL_SQUEEZE = 2.15;
@@ -35,7 +35,7 @@ const CHALLENGE_POOL = {
       category: 'Variabilný neogrotesk (wght + wdth)',
       mode: 'single',
       anatomyBlind: false,
-      abilities: { extended: true, bold: true, kerning: false, leading: false },
+      abilities: { extended: true, bold: true, italic: false, kerning: false, leading: false },
       hazardCount: 0,
       zoom: 3.65,
       brief: 'Skúmaj fragment písma otáčaním [← →]. Toto variabilné písmo má pravú os šírky — podrž [E] Extended, aby si zachytil okrový bonus mimo obrys.',
@@ -66,10 +66,10 @@ const CHALLENGE_POOL = {
       chapter: 'KAPITOLA 01 · ZNAK',
       title: 'Klenba, oko a ostroha',
       fontName: 'Archivo (Variable)',
-      category: 'Americký grotesk (wght + wdth)',
+      category: 'Americký grotesk (wght + wdth + oblique)',
       mode: 'single',
       anatomyBlind: false,
-      abilities: { extended: true, bold: true, kerning: false, leading: false },
+      abilities: { extended: true, bold: true, italic: true, kerning: false, leading: false },
       hazardCount: 1,
       zoom: 3.70,
       brief: 'Dvojposchodová minuskula v grotesku. Podrž [E] pre optické rozšírenie na os wdth 125 % a získaj okrový bonus mimo normálnej šírky.',
@@ -98,12 +98,12 @@ const CHALLENGE_POOL = {
     {
       id: 'ch1-g-garamond',
       chapter: 'KAPITOLA 01 · ZNAK',
-      title: 'Dvojposchodové „g“ a uško',
+      title: 'Dvojposchodové „g“ vs. kurzíva',
       fontName: 'EB Garamond (Variable)',
-      category: 'Renesančná antikva (wght)',
+      category: 'Renesančná antikva (Roman ↔ Pravý Italic)',
       mode: 'single',
       anatomyBlind: false,
-      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      abilities: { extended: false, bold: true, italic: true, kerning: false, leading: false },
       hazardCount: 1,
       zoom: 3.75,
       brief: 'Klasická antikva. Podrž [SPACE] pre variabilný Bold (wght 450→800) a zúženie kolieska — hladko prejdeš úzkym krkom aj do uška.',
@@ -128,6 +128,40 @@ const CHALLENGE_POOL = {
         { id: 'mono', label: 'Monolineárny ťah', correct: false },
         { id: 'slab', label: 'Egyptienkové pätky', correct: false }
       ]
+    },
+    {
+      id: 'ch1-a-garamond',
+      chapter: 'KAPITOLA 01 · ZNAK',
+      title: 'Dvojposchodové vs. kurzívové „a“',
+      fontName: 'EB Garamond (Variable)',
+      category: 'Renesančná antikva (Roman ↔ Pravý Italic)',
+      mode: 'single',
+      anatomyBlind: false,
+      abilities: { extended: false, bold: true, italic: true, kerning: false, leading: false },
+      hazardCount: 1,
+      zoom: 3.70,
+      brief: 'Sleduj čiarkovaný obrys kurzívy na pozadí — pravá renesančná kurzíva mení celú konštrukciu „a“ z dvojposchodovej na jednoposchodovú! Prepni [I] v mieste prekryvu.',
+      slots: [
+        {
+          char: 'a', fontSize: 335, fontFamily: '"EB Garamond", Georgia, serif',
+          baseWght: 450, boldWght: 800, baseWdth: 100, extWdth: 100,
+          baseX: 0, baseY: 0
+        }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.35, ry: 0.76 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'KVAPKA / ZAKONČENIE (TERMINAL)', rx: -0.35, ry: 0.16 },
+        { id: 'a2', slot: 0, label: 'BRUŠKO (BOWL)', rx: -0.58, ry: 0.72 },
+        { id: 'a3', slot: 0, label: 'PÄTKA DRIEKU (SERIF)', rx: 0.65, ry: 0.88 }
+      ],
+      tags: [
+        { id: 'ren', label: 'Renesančná antikva', correct: true },
+        { id: 'trueital', label: 'Pravá kurzíva mení tvar znaku', correct: true },
+        { id: 'med', label: 'Stredný kaligrafický kontrast', correct: true },
+        { id: 'sans', label: 'Bezpätkový grotesk', correct: false },
+        { id: 'obliqueonly', label: 'Len mechanický sklon (Slant)', correct: false },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false }
+      ]
     }
   ],
 
@@ -141,7 +175,7 @@ const CHALLENGE_POOL = {
       category: 'Klasicistická antikva (wght 450→900)',
       mode: 'single',
       anatomyBlind: true,
-      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      abilities: { extended: false, bold: true, italic: true, kerning: false, leading: false },
       hazardCount: 2,
       zoom: 3.75,
       brief: 'Skutočný variabilný Bodoni: podrž [SPACE] pre plynulý wght 450→900 a stiahnutie kolieska, aby si prešiel cez vlasový ťah bez deformácie pätiek.',
@@ -175,7 +209,7 @@ const CHALLENGE_POOL = {
       category: 'Moderná titulková antikva (wght)',
       mode: 'single',
       anatomyBlind: true,
-      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      abilities: { extended: false, bold: true, italic: true, kerning: false, leading: false },
       hazardCount: 2,
       zoom: 3.70,
       brief: 'Tenký vrchol a spodok oválu vyžaduje [SPACE] (Variable Bold + zúženie kolieska). Nájdi chvost a zvislé oblúky naslepo.',
@@ -209,7 +243,7 @@ const CHALLENGE_POOL = {
       category: 'Organická antikva (wght 450→900)',
       mode: 'single',
       anatomyBlind: true,
-      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      abilities: { extended: false, bold: true, italic: true, kerning: false, leading: false },
       hazardCount: 2,
       zoom: 3.75,
       brief: 'Expresívna organická antikva s mäkkými zakončeniami. Preskúmaj horný doťah, diagonálne rameno a nohu.',
@@ -243,7 +277,7 @@ const CHALLENGE_POOL = {
       category: 'Display renesančná antikva (wght)',
       mode: 'single',
       anatomyBlind: true,
-      abilities: { extended: false, bold: true, kerning: false, leading: false },
+      abilities: { extended: false, bold: true, italic: true, kerning: false, leading: false },
       hazardCount: 2,
       zoom: 3.70,
       brief: 'Kaligrafický ampersand (ligatúra „Et“). Pomocou [SPACE] prejdi cez jemné kríženie ťahov do oboch slučiek.',
@@ -268,6 +302,40 @@ const CHALLENGE_POOL = {
         { id: 'mono', label: 'Monolineárny ťah', correct: false },
         { id: 'slab', label: 'Egyptienka (Slab Serif)', correct: false }
       ]
+    },
+    {
+      id: 'ch1-f-playfair',
+      chapter: 'KAPITOLA 01 · ZNAK',
+      title: 'Kurzívový dolný doťah „f“',
+      fontName: 'Playfair Display (Variable)',
+      category: 'Titulková antikva (Roman ↔ Pravý Italic)',
+      mode: 'single',
+      anatomyBlind: true,
+      abilities: { extended: false, bold: true, italic: true, kerning: false, leading: false },
+      hazardCount: 1,
+      zoom: 3.60,
+      brief: 'Všimni si čiarkovaný obrys kurzívy pod účařím! Kým stojaté „f“ končí pätkou na základni, pravá kurzíva klesá hlboko do dolného doťahu. Prepni [I] v mieste prekryvu.',
+      slots: [
+        {
+          char: 'f', fontSize: 280, fontFamily: '"Playfair Display", serif',
+          baseWght: 500, boldWght: 900, baseWdth: 100, extWdth: 100,
+          baseX: 0, baseY: 0
+        }
+      ],
+      spawnAnchor: { slot: 0, rx: -0.10, ry: 0.72 },
+      anatomyTargets: [
+        { id: 'a1', slot: 0, label: 'KVAPKOVITÝ HÁČIK (HOOK)', rx: 0.48, ry: 0.12 },
+        { id: 'a2', slot: 0, label: 'PRIEČKA (CROSSBAR)', rx: 0.15, ry: 0.42 },
+        { id: 'a3', slot: 0, label: 'SPODNÁ PÄTKA (FOOT SERIF)', rx: -0.25, ry: 0.90 }
+      ],
+      tags: [
+        { id: 'trueital', label: 'Kurzívové „f“ má dolný doťah', correct: true },
+        { id: 'trans', label: 'Titulková antikva', correct: true },
+        { id: 'dyn', label: 'Vysoký kontrast ťahov', correct: true },
+        { id: 'sans', label: 'Bezpätkový grotesk', correct: false },
+        { id: 'mono', label: 'Monolineárny ťah', correct: false },
+        { id: 'obliqueonly', label: 'Len mechanický sklon (Oblique)', correct: false }
+      ]
     }
   ],
 
@@ -281,7 +349,7 @@ const CHALLENGE_POOL = {
       category: 'Optický kerning šikmých verzálok',
       mode: 'word',
       anatomyBlind: true,
-      abilities: { extended: false, bold: true, kerning: true, leading: false },
+      abilities: { extended: false, bold: true, italic: true, kerning: true, leading: false },
       hazardCount: 2,
       zoom: 3.10,
       kernScalePx: 0.50,
@@ -313,7 +381,7 @@ const CHALLENGE_POOL = {
       category: 'Kerning verzálky a minuskuly',
       mode: 'word',
       anatomyBlind: true,
-      abilities: { extended: false, bold: true, kerning: true, leading: false },
+      abilities: { extended: false, bold: true, italic: true, kerning: true, leading: false },
       hazardCount: 2,
       zoom: 3.15,
       kernScalePx: 0.50,
@@ -345,7 +413,7 @@ const CHALLENGE_POOL = {
       category: 'Kerning + variabilný wdth grotesk',
       mode: 'word',
       anatomyBlind: true,
-      abilities: { extended: true, bold: true, kerning: true, leading: false },
+      abilities: { extended: true, bold: true, italic: false, kerning: true, leading: false },
       hazardCount: 2,
       zoom: 2.95,
       kernScalePx: 0.52,
@@ -381,7 +449,7 @@ const CHALLENGE_POOL = {
       category: 'Dvojriadková sadzba · Leading',
       mode: 'block',
       anatomyBlind: true,
-      abilities: { extended: false, bold: true, kerning: false, leading: true },
+      abilities: { extended: false, bold: true, italic: true, kerning: false, leading: true },
       hazardCount: 2,
       zoom: 3.00,
       leadScalePx: 0.55,
@@ -413,7 +481,7 @@ const CHALLENGE_POOL = {
       category: 'Knižná sadzba · Tesné riadkovanie',
       mode: 'block',
       anatomyBlind: true,
-      abilities: { extended: false, bold: true, kerning: false, leading: true },
+      abilities: { extended: false, bold: true, italic: true, kerning: false, leading: true },
       hazardCount: 2,
       zoom: 3.05,
       leadScalePx: 0.55,
@@ -445,7 +513,7 @@ const CHALLENGE_POOL = {
       category: 'Dvojriadkový grotesk · Leading + wdth',
       mode: 'block',
       anatomyBlind: true,
-      abilities: { extended: true, bold: true, kerning: false, leading: true },
+      abilities: { extended: true, bold: true, italic: false, kerning: false, leading: true },
       hazardCount: 2,
       zoom: 2.95,
       leadScalePx: 0.55,
@@ -720,6 +788,8 @@ let state = {
   extAmount: 0.0,
   boldAmount: 0.0,
   boldEnergy: 100,
+  isItalic: false,
+  showGhost: true,
 
   kernEm: 0,
   kernMin: -220,
@@ -798,20 +868,21 @@ function formatStretchKeyword(pct) {
   return 'normal';
 }
 
-function applyVariableFont(ctx, slot, wght, wdthPct, usePercentStretch = true) {
+function applyVariableFont(ctx, slot, wght, wdthPct, usePercentStretch = true, isItalic = false) {
   const w = Math.round(wght);
   const pct = Math.round(wdthPct);
+  const stylePrefix = isItalic ? 'italic ' : '';
   if (slot.extWdth > 100 && pct > 100) {
     if (usePercentStretch) {
-      ctx.font = `${w} ${pct}% ${slot.fontSize}px ${slot.fontFamily}`;
+      ctx.font = `${stylePrefix}${w} ${pct}% ${slot.fontSize}px ${slot.fontFamily}`;
       if ('fontStretch' in ctx) ctx.fontStretch = `${pct}%`;
     } else {
       const kw = formatStretchKeyword(pct);
-      ctx.font = `${kw} ${w} ${slot.fontSize}px ${slot.fontFamily}`;
+      ctx.font = `${stylePrefix}${kw} ${w} ${slot.fontSize}px ${slot.fontFamily}`;
       if ('fontStretch' in ctx) ctx.fontStretch = kw;
     }
   } else {
-    ctx.font = `${w} ${slot.fontSize}px ${slot.fontFamily}`;
+    ctx.font = `${stylePrefix}${w} ${slot.fontSize}px ${slot.fontFamily}`;
     if ('fontStretch' in ctx) ctx.fontStretch = 'normal';
   }
 }
@@ -823,6 +894,10 @@ async function ensureLevelFontsLoaded(lvl) {
     const sample = `${s.char}Hxpg`;
     tasks.push(document.fonts.load(`${s.baseWght} ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
     tasks.push(document.fonts.load(`${s.boldWght} ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
+    if (lvl.abilities.italic) {
+      tasks.push(document.fonts.load(`italic ${s.baseWght} ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
+      tasks.push(document.fonts.load(`italic ${s.boldWght} ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
+    }
     if (s.extWdth > 100) {
       tasks.push(document.fonts.load(`${s.baseWght} ${s.extWdth}% ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
       tasks.push(document.fonts.load(`expanded ${s.baseWght} ${s.fontSize}px ${s.fontFamily}`, sample).catch(() => {}));
@@ -951,7 +1026,7 @@ function sampleSDFGrid(sdf, lx, ly) {
   return top + (bot - top) * fy;
 }
 
-function buildSlotRuntime(slotDef, sharedBaselineOffset = null) {
+function buildSlotRuntime(slotDef, sharedBaselineOffset = null, supportItalic = false) {
   const wdthInfo = detectWidthAxisSupport(slotDef);
 
   const probe = document.createElement('canvas');
@@ -967,7 +1042,7 @@ function buildSlotRuntime(slotDef, sharedBaselineOffset = null) {
   const desc = mChar.actualBoundingBoxDescent || slotDef.fontSize * 0.12;
   const baselineOffset = sharedBaselineOffset !== null ? sharedBaselineOffset : (asc - desc) / 2;
 
-  const bakeVariant = (wght, wdthPct, isHairlinePass = false) => {
+  const bakeVariant = (wght, wdthPct, isHairlinePass = false, isItalic = false) => {
     const c = document.createElement('canvas');
     c.width = MASK_N;
     c.height = MASK_N;
@@ -977,7 +1052,7 @@ function buildSlotRuntime(slotDef, sharedBaselineOffset = null) {
 
     ctx.save();
     ctx.scale(PX_PER_UNIT, PX_PER_UNIT);
-    applyVariableFont(ctx, slotDef, wght, wdthPct, wdthInfo.usePercent);
+    applyVariableFont(ctx, slotDef, wght, wdthPct, wdthInfo.usePercent, isItalic);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#FFF';
@@ -1018,22 +1093,33 @@ function buildSlotRuntime(slotDef, sharedBaselineOffset = null) {
     };
   };
 
-  const vReg = bakeVariant(slotDef.baseWght, 100, false);
-  const vBold = bakeVariant(slotDef.boldWght, 100, true);
-  const vExt = wdthInfo.supported ? bakeVariant(slotDef.baseWght, slotDef.extWdth, false) : null;
-  const vBoldExt = wdthInfo.supported ? bakeVariant(slotDef.boldWght, slotDef.extWdth, true) : null;
+  const vReg = bakeVariant(slotDef.baseWght, 100, false, false);
+  const vBold = bakeVariant(slotDef.boldWght, 100, true, false);
+  const vExt = wdthInfo.supported ? bakeVariant(slotDef.baseWght, slotDef.extWdth, false, false) : null;
+  const vBoldExt = wdthInfo.supported ? bakeVariant(slotDef.boldWght, slotDef.extWdth, true, false) : null;
+
+  const vItalReg = supportItalic ? bakeVariant(slotDef.baseWght, 100, false, true) : null;
+  const vItalBold = supportItalic ? bakeVariant(slotDef.boldWght, 100, true, true) : null;
+  const vItalExt = (supportItalic && wdthInfo.supported) ? bakeVariant(slotDef.baseWght, slotDef.extWdth, false, true) : null;
+  const vItalBoldExt = (supportItalic && wdthInfo.supported) ? bakeVariant(slotDef.boldWght, slotDef.extWdth, true, true) : null;
 
   return {
     ...slotDef,
     wdthSupported: wdthInfo.supported,
+    italicSupported: supportItalic,
     usePercentStretch: wdthInfo.usePercent,
     sdfReg: vReg.sdf,
     sdfBold: vBold.sdf,
     sdfExt: vExt ? vExt.sdf : vReg.sdf,
     sdfBoldExt: vBoldExt ? vBoldExt.sdf : vBold.sdf,
+    sdfItalReg: vItalReg ? vItalReg.sdf : vReg.sdf,
+    sdfItalBold: vItalBold ? vItalBold.sdf : vBold.sdf,
+    sdfItalExt: vItalExt ? vItalExt.sdf : (vItalReg ? vItalReg.sdf : vReg.sdf),
+    sdfItalBoldExt: vItalBoldExt ? vItalBoldExt.sdf : (vItalBold ? vItalBold.sdf : vBold.sdf),
     bbox: vReg.bbox,
     bboxExt: vExt ? vExt.bbox : vReg.bbox,
     bboxBold: vBold.bbox,
+    bboxItal: vItalReg ? vItalReg.bbox : vReg.bbox,
     baselineOffset,
     metrics: {
       baselineY: baselineOffset,
@@ -1147,26 +1233,30 @@ function snapInsideSlot(slot, rx, ry, useBoldForNav) {
 }
 
 function findVariableBonusOrbs(slot, avoidPoints) {
-  const useExtMode = slot.wdthSupported;
-  const targetSDF = useExtMode ? slot.sdfExt : slot.sdfBold;
-  const targetBBox = useExtMode ? slot.bboxExt : slot.bboxBold;
-  const minOutsideReg = useExtMode ? -12.0 : -4.5;
+  // Priorita okrových bonusov:
+  // 1) Ak font podporuje pravý Italic (a nemá wdth), schovaj bonus priamo do zóny KURZÍVY (viditeľnej v čiarkovanom obryse!).
+  // 2) Ak font podporuje wdth (Roboto Flex / Archivo), schovaj bonus do zóny EXTENDED.
+  // 3) Inak do zóny VARIABLE BOLD.
+  const mode = slot.wdthSupported ? 'extended' : (slot.italicSupported ? 'italic' : 'bold');
+  const targetSDF = mode === 'extended' ? slot.sdfExt : (mode === 'italic' ? slot.sdfItalReg : slot.sdfBold);
+  const targetBBox = mode === 'extended' ? slot.bboxExt : (mode === 'italic' ? slot.bboxItal : slot.bboxBold);
+  const minOutsideReg = mode === 'extended' ? -12.0 : (mode === 'italic' ? -8.5 : -4.5);
 
   const candidates = [];
   for (let y = Math.floor(targetBBox.minY) + 10; y <= Math.ceil(targetBBox.maxY) - 10; y += 4) {
     for (let x = Math.floor(targetBBox.minX) + 6; x <= Math.ceil(targetBBox.maxX) - 6; x += 4) {
       const dReg = sampleSDFGrid(slot.sdfReg, x, y);
       if (dReg > minOutsideReg) continue;
-      if (useExtMode) {
+      if (mode === 'extended' || mode === 'italic') {
         const dBold = sampleSDFGrid(slot.sdfBold, x, y);
-        if (dBold > -5.0) continue;
+        if (dBold > -4.0) continue;
       }
       const dTarget = sampleSDFGrid(targetSDF, x, y);
-      const minClearance = useExtMode ? BALL_R_NORMAL + 1.0 : BALL_R_PHYS_SQUEEZE + 1.5;
+      const minClearance = mode === 'bold' ? BALL_R_PHYS_SQUEEZE + 1.5 : BALL_R_NORMAL + 0.8;
       if (dTarget >= minClearance) {
-        const tooClose = avoidPoints.some((p) => Math.hypot(p.lx - x, p.ly - y) < 48);
+        const tooClose = avoidPoints.some((p) => Math.hypot(p.lx - x, p.ly - y) < 46);
         if (!tooClose) {
-          candidates.push({ lx: x, ly: y, score: -dReg * 1.5 + dTarget });
+          candidates.push({ lx: x, ly: y, score: -dReg * 1.4 + dTarget });
         }
       }
     }
@@ -1176,7 +1266,7 @@ function findVariableBonusOrbs(slot, avoidPoints) {
   candidates.sort((a, b) => b.score - a.score);
   const picked = [candidates[0]];
   for (let i = 1; i < candidates.length && picked.length < 2; i += 1) {
-    if (Math.hypot(candidates[i].lx - picked[0].lx, candidates[i].ly - picked[0].ly) > 95) {
+    if (Math.hypot(candidates[i].lx - picked[0].lx, candidates[i].ly - picked[0].ly) > 90) {
       picked.push(candidates[i]);
     }
   }
@@ -1185,7 +1275,7 @@ function findVariableBonusOrbs(slot, avoidPoints) {
     slotIdx: 0,
     lx: p.lx,
     ly: p.ly,
-    requires: useExtMode ? 'extended' : 'bold',
+    requires: mode,
     taken: false
   }));
 }
@@ -1231,7 +1321,7 @@ function pickQuizQuestionsForMode(mode, count) {
 }
 
 function findQuizOrbsInSlots(lvl, slots, spawnPt, redOrbs, hazards) {
-  const count = lvl.mode === 'single' ? 2 : 1;
+  const count = 1;
   const questions = pickQuizQuestionsForMode(lvl.mode, count);
   const useBold = lvl.abilities.bold;
   const out = [];
@@ -1327,6 +1417,7 @@ async function loadLevel(idx, resetScore = false) {
   state.extAmount = 0.0;
   state.boldAmount = 0.0;
   state.boldEnergy = 100;
+  state.isItalic = false;
   state.kernEm = 0;
   state.kernTimer = 0;
   state.leadEm = 0;
@@ -1353,7 +1444,7 @@ async function loadLevel(idx, resetScore = false) {
     sharedBaseline = (asc - desc) / 2;
   }
 
-  state.slots = lvl.slots.map((s) => buildSlotRuntime(s, sharedBaseline));
+  state.slots = lvl.slots.map((s) => buildSlotRuntime(s, sharedBaseline, Boolean(lvl.abilities.italic)));
   calibrateBridgeRange(lvl, state.slots);
 
   const useBold = lvl.abilities.bold;
@@ -1483,7 +1574,7 @@ function updateSlotPositions(dt) {
   }
 }
 
-function sampleWorldSDF(wx, wy, bAmt = state.boldAmount, eAmt = state.extAmount) {
+function sampleWorldSDF(wx, wy, bAmt = state.boldAmount, eAmt = state.extAmount, ital = state.isItalic) {
   let bestD = -1e6;
   let bestIdx = state.ball.ownerIdx;
 
@@ -1491,13 +1582,18 @@ function sampleWorldSDF(wx, wy, bAmt = state.boldAmount, eAmt = state.extAmount)
     const sl = state.slots[i];
     const lx = wx - sl.curX;
     const ly = wy - sl.curY;
-    const d00 = sampleSDFGrid(sl.sdfReg, lx, ly);
-    const d10 = sampleSDFGrid(sl.sdfBold, lx, ly);
+    const useItal = ital && sl.italicSupported;
+    const sReg = useItal ? sl.sdfItalReg : sl.sdfReg;
+    const sBold = useItal ? sl.sdfItalBold : sl.sdfBold;
+    const d00 = sampleSDFGrid(sReg, lx, ly);
+    const d10 = sampleSDFGrid(sBold, lx, ly);
 
     let d;
     if (sl.wdthSupported && eAmt > 0.001) {
-      const d01 = sampleSDFGrid(sl.sdfExt, lx, ly);
-      const d11 = sampleSDFGrid(sl.sdfBoldExt, lx, ly);
+      const sExt = useItal ? sl.sdfItalExt : sl.sdfExt;
+      const sBoldExt = useItal ? sl.sdfItalBoldExt : sl.sdfBoldExt;
+      const d01 = sampleSDFGrid(sExt, lx, ly);
+      const d11 = sampleSDFGrid(sBoldExt, lx, ly);
       const top = d00 + (d10 - d00) * bAmt;
       const bot = d01 + (d11 - d01) * bAmt;
       d = top + (bot - top) * eAmt;
@@ -1511,6 +1607,56 @@ function sampleWorldSDF(wx, wy, bAmt = state.boldAmount, eAmt = state.extAmount)
     }
   }
   return { d: bestD, ownerIdx: bestIdx };
+}
+
+function toggleItalic() {
+  const lvl = getLevel();
+  if (state.phase !== 'playing' || !lvl?.abilities.italic || state.activeQuiz) return;
+  const nextItal = !state.isItalic;
+  const b = state.ball;
+  const physR = getCurrentPhysRadius();
+
+  // Overíme, či je koliesko v prekryve s druhou podobou písma (čiarkovaný obrys)
+  const check = sampleWorldSDF(b.x, b.y, state.boldAmount, state.extAmount, nextItal);
+  if (check.d >= physR * 0.75) {
+    state.isItalic = nextItal;
+    b.safeX = b.x;
+    b.safeY = b.y;
+    showToast(nextItal ? 'KURZÍVA AKTÍVNA (REGULAR ČIARKOVANE)' : 'REGULAR AKTÍVNY (KURZÍVA ČIARKOVANE)', 2.0);
+    syncLevelUI();
+    return;
+  }
+
+  // Ak sme tesne pri hrane prekryvu (do 18 jednotiek), jemne skĺzneme dovnútra
+  let bestPt = null;
+  let bestDist = 1e9;
+  for (let rad = 4; rad <= 18; rad += 4) {
+    for (let a = 0; a < 16; a += 1) {
+      const ang = (a / 16) * Math.PI * 2;
+      const tx = b.x + Math.cos(ang) * rad;
+      const ty = b.y + Math.sin(ang) * rad;
+      const res = sampleWorldSDF(tx, ty, state.boldAmount, state.extAmount, nextItal);
+      if (res.d >= physR && rad < bestDist) {
+        bestDist = rad;
+        bestPt = { x: tx, y: ty };
+      }
+    }
+    if (bestPt) break;
+  }
+
+  if (bestPt) {
+    state.isItalic = nextItal;
+    b.x = bestPt.x;
+    b.y = bestPt.y;
+    b.safeX = bestPt.x;
+    b.safeY = bestPt.y;
+    b.vx *= 0.4;
+    b.vy *= 0.4;
+    showToast(nextItal ? 'KURZÍVA AKTÍVNA (REGULAR ČIARKOVANE)' : 'REGULAR AKTÍVNY (KURZÍVA ČIARKOVANE)', 2.0);
+    syncLevelUI();
+  } else {
+    showToast('PRESUŇ SA DO PREKRYVU S ČIARKOVANÝM OBRYSOM [I]', 2.2);
+  }
 }
 
 function stepPhysics(dt) {
@@ -1674,18 +1820,21 @@ function stepPhysics(dt) {
     renderSidePanel();
   }
 
-  // 2. Zber okrových bonusových guličiek
+  // 2. Zber okrových bonusových guličiek (Extended / Kurzíva / Variable Bold)
   state.ochreOrbs.forEach((orb) => {
     if (orb.taken) return;
     if (orb.requires === 'extended' && state.extAmount < 0.55) return;
+    if (orb.requires === 'italic' && !state.isItalic) return;
     if (orb.requires === 'bold' && state.boldAmount < 0.55) return;
     const sl = state.slots[orb.slotIdx];
     const ox = sl.curX + orb.lx;
     const oy = sl.curY + orb.ly;
-    if (Math.hypot(b.x - ox, b.y - oy) < visR + 5.5) {
+    if (Math.hypot(b.x - ox, b.y - oy) < visR + 5.8) {
       orb.taken = true;
       state.score += 200;
-      const modeName = orb.requires === 'extended' ? 'VARIABLE EXTENDED' : 'VARIABLE BOLD';
+      const modeName = orb.requires === 'extended'
+        ? 'VARIABLE EXTENDED'
+        : (orb.requires === 'italic' ? 'PRAVÁ KURZÍVA' : 'VARIABLE BOLD');
       showToast(`BONUS ${modeName} ZACHYTENÝ! (+200 b)`, 2.4);
       updateHudReadouts();
     }
@@ -1847,20 +1996,62 @@ function drawFrame() {
     ctx.restore();
   });
 
-  // 2. Čistý vektorový render autentického variabilného fontu
+  // 2a. Čiarkovaný vektorový obrys alternatívnej podoby (Kurzíva na pozadí Regularu a naopak!)
+  if (state.showGhost) {
+    state.slots.forEach((sl) => {
+      if (!sl.italicSupported) return;
+      const curWght = sl.baseWght + (sl.boldWght - sl.baseWght) * state.boldAmount;
+      const curWdth = sl.wdthSupported ? 100 + (sl.extWdth - 100) * state.extAmount : 100;
+      const ghostItalic = !state.isItalic;
+
+      ctx.save();
+      ctx.translate(sl.curX, sl.curY);
+      applyVariableFont(ctx, sl, curWght, curWdth, sl.usePercentStretch, ghostItalic);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.strokeStyle = 'rgba(216, 212, 202, 0.34)';
+      ctx.lineWidth = 1.25 / zoom;
+      ctx.setLineDash([4.5 / zoom, 4.0 / zoom]);
+      ctx.strokeText(sl.char, 0, sl.baselineOffset);
+      ctx.restore();
+    });
+  }
+
+  // 2b. Čistý vektorový render aktívneho autentického variabilného fontu (Regular alebo Kurzíva)
   state.slots.forEach((sl) => {
     const curWght = sl.baseWght + (sl.boldWght - sl.baseWght) * state.boldAmount;
     const curWdth = sl.wdthSupported ? 100 + (sl.extWdth - 100) * state.extAmount : 100;
 
     ctx.save();
     ctx.translate(sl.curX, sl.curY);
-    applyVariableFont(ctx, sl, curWght, curWdth, sl.usePercentStretch);
+    applyVariableFont(ctx, sl, curWght, curWdth, sl.usePercentStretch, state.isItalic && sl.italicSupported);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = pal.glyph;
     ctx.fillText(sl.char, 0, sl.baselineOffset);
     ctx.restore();
   });
+
+  // 2c. Jemná vnútorná čiarkovaná linka alternatívnej podoby cez aktívny znak (aby bolo vidno zmenu konštrukcie vnútri!)
+  if (state.showGhost) {
+    state.slots.forEach((sl) => {
+      if (!sl.italicSupported) return;
+      const curWght = sl.baseWght + (sl.boldWght - sl.baseWght) * state.boldAmount;
+      const curWdth = sl.wdthSupported ? 100 + (sl.extWdth - 100) * state.extAmount : 100;
+      const ghostItalic = !state.isItalic;
+
+      ctx.save();
+      ctx.translate(sl.curX, sl.curY);
+      applyVariableFont(ctx, sl, curWght, curWdth, sl.usePercentStretch, ghostItalic);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.strokeStyle = 'rgba(34, 33, 31, 0.24)';
+      ctx.lineWidth = 1.05 / zoom;
+      ctx.setLineDash([4.5 / zoom, 4.0 / zoom]);
+      ctx.strokeText(sl.char, 0, sl.baselineOffset);
+      ctx.restore();
+    });
+  }
 
   const now = performance.now() * 0.004;
 
@@ -2095,7 +2286,8 @@ function drawFrame() {
 
   ctx.font = '600 11px "IBM Plex Mono", monospace';
   ctx.fillStyle = 'rgba(216, 212, 202, 0.72)';
-  const axisReadout = liveWdth ? `WGHT ${liveWght} · WDTH ${liveWdth}%` : `WGHT ${liveWght}`;
+  const styleTag = sl0.italicSupported ? (state.isItalic ? ' · ITALIC' : ' · REGULAR') : '';
+  const axisReadout = (liveWdth ? `WGHT ${liveWght} · WDTH ${liveWdth}%` : `WGHT ${liveWght}`) + styleTag;
   ctx.fillText(`${lvl.chapter}  ·  ${axisReadout}  ·  ${String(deg).padStart(3, '0')}°`, 18, 60);
 
   const listStartY = 82;
@@ -2147,6 +2339,11 @@ function drawFrame() {
   if (sl0.wdthSupported && lvl.abilities.extended) {
     ctx.fillStyle = state.extAmount > 0.2 ? pal.accentOchre : 'rgba(216, 212, 202, 0.72)';
     ctx.fillText(`EXTENDED WDTH [E]: ${liveWdth}%`, barX, H - 68);
+    barX += 178;
+  }
+  if (sl0.italicSupported && lvl.abilities.italic) {
+    ctx.fillStyle = state.isItalic ? pal.accentOchre : 'rgba(216, 212, 202, 0.72)';
+    ctx.fillText(`REZ [I]: ${state.isItalic ? 'KURZÍVA' : 'REGULAR'}`, barX, H - 68);
   }
 
   if (state.toastTimer > 0 && state.toast) {
@@ -2424,14 +2621,14 @@ function ensureShellMounted() {
   rootEl.innerHTML = `
     <div class="module-header">
       <div class="module-title-group">
-        <h2>05 / GLYPH // ROLL 3.3</h2>
+        <h2>05 / GLYPH // ROLL 3.4</h2>
         <p id="gr-header-sub">Načítavam kampaň…</p>
       </div>
       <div class="module-controls">
         <div class="hud-strip">
           <div class="hud-item">● ČERVENÉ<strong id="gr2-red">0/3</strong></div>
           <div class="hud-item">● OKROVÉ<strong id="gr2-och">0/2</strong></div>
-          <div class="hud-item">? KVÍZ<strong id="gr2-quiz">0/2</strong></div>
+          <div class="hud-item">? KVÍZ<strong id="gr2-quiz">0/1</strong></div>
           <div class="hud-item">SKÓRE<strong id="gr2-score">0</strong></div>
         </div>
         <div class="segmented-bar" id="gr-lvl-tabs" role="group" aria-label="Kolá kampane"></div>
@@ -2541,6 +2738,7 @@ function syncLevelUI() {
       <button type="button" class="btn" id="btn-gr2-rot-l">← DOĽAVA</button>
       <button type="button" class="btn" id="btn-gr2-rot-r">DOPRAVA →</button>
       ${showExtendedBtn ? '<button type="button" class="btn" id="btn-gr2-ext">EXTENDED WDTH [E]</button>' : ''}
+      ${lvl.abilities.italic ? `<button type="button" class="btn ${state.isItalic ? 'btn-primary' : ''}" id="btn-gr2-ital">${state.isItalic ? 'KURZÍVA [I]' : 'REGULAR [I]'}</button>` : ''}
       ${lvl.abilities.bold ? '<button type="button" class="btn" id="btn-gr2-bold">BOLD + PRIECHOD [SPACE]</button>' : ''}
       ${kernControls}
       ${leadControls}
@@ -2550,6 +2748,7 @@ function syncLevelUI() {
     bindHoldBtn(dockLeft.querySelector('#btn-gr2-rot-r'), 'right');
     bindHoldBtn(dockLeft.querySelector('#btn-gr2-ext'), 'extended');
     bindHoldBtn(dockLeft.querySelector('#btn-gr2-bold'), 'bold');
+    dockLeft.querySelector('#btn-gr2-ital')?.addEventListener('click', toggleItalic);
     dockLeft.querySelector('#btn-gr2-k-minus')?.addEventListener('click', () => adjustKerning(-20));
     dockLeft.querySelector('#btn-gr2-k-plus')?.addEventListener('click', () => adjustKerning(20));
     dockLeft.querySelector('#btn-gr2-l-minus')?.addEventListener('click', () => adjustLeading(-20));
@@ -2626,6 +2825,7 @@ export function mount(container, ctx) {
     else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); keys.right = true; }
     else if (e.key === ' ') { e.preventDefault(); keys.bold = true; }
     else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); keys.extended = true; }
+    else if (e.key === 'i' || e.key === 'I') { e.preventDefault(); toggleItalic(); }
     else if (e.key === 'q' || e.key === 'Q') {
       e.preventDefault();
       if (lvl.abilities.kerning) adjustKerning(-20);
