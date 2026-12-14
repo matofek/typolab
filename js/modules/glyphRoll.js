@@ -1,5 +1,5 @@
 /**
- * MODUL 05: GLYPH // ROLL 3.4
+ * MODUL 05: GLYPH // ROLL 3.5
  * Vektorovo ostrá fullscreen fyzikálna typografická hra (3 kapitoly: Znak → Slovo → Sadzba).
  *
  * Opravy v3.1:
@@ -808,6 +808,8 @@ let state = {
   hazards: [],
   activeQuiz: null,
   usedQuizIds: new Set(),
+  collectedKeys: new Set(),
+  spawnWorld: { x: 0, y: 0, ownerIdx: 0 },
   shellMounted: false,
 
   pickedTags: [],
@@ -1385,17 +1387,57 @@ function showToast(text, duration = 2.4) {
   state.toastTimer = duration;
 }
 
+function orbKey(lvlId, kind, itemId) {
+  return `${lvlId}:${kind}:${itemId}`;
+}
+
 function startNewCampaign() {
   state.usedQuizIds = new Set();
+  state.collectedKeys = new Set();
   state.campaign = buildRandomCampaign();
   loadLevel(0, true);
+}
+
+function resetBallToSpawn() {
+  if (state.phase !== 'playing' || state.slots.length === 0) return;
+  const sp = state.spawnWorld;
+  state.isItalic = false;
+  state.extAmount = 0;
+  state.boldAmount = 0;
+  state.kernEm = 0;
+  state.kernTimer = 0;
+  state.leadEm = 0;
+  state.leadTimer = 0;
+  state.theta = 0;
+  state.omega = 0;
+  state.slots.forEach((sl) => {
+    sl.curX = sl.baseX;
+    sl.curY = sl.baseY;
+  });
+  state.ball = {
+    x: sp.x,
+    y: sp.y,
+    vx: 0,
+    vy: 0,
+    ownerIdx: sp.ownerIdx,
+    invuln: 0,
+    safeX: sp.x,
+    safeY: sp.y,
+    spinAngle: 0,
+    spinOmega: 0
+  };
+  showToast('KOLIESKO VRÁTENÉ NA ŠTART (POZBIERANÉ BODY ZOSTÁVAJÚ)', 2.0);
+  syncLevelUI();
 }
 
 async function loadLevel(idx, resetScore = false) {
   loadToken += 1;
   const myToken = loadToken;
 
-  if (resetScore) state.score = 0;
+  if (resetScore) {
+    state.score = 0;
+    state.collectedKeys = new Set();
+  }
   state.levelIdx = idx;
   state.phase = 'loading';
   state.diagCollapsed = false;
@@ -1452,6 +1494,7 @@ async function loadLevel(idx, resetScore = false) {
   const sp = snapInsideSlot(spawnSlot, lvl.spawnAnchor.rx, lvl.spawnAnchor.ry, false);
   const bx = spawnSlot.curX + sp.lx;
   const by = spawnSlot.curY + sp.ly;
+  state.spawnWorld = { x: bx, y: by, ownerIdx: lvl.spawnAnchor.slot };
   state.ball = {
     x: bx,
     y: by,
@@ -1468,20 +1511,25 @@ async function loadLevel(idx, resetScore = false) {
   state.redOrbs = lvl.anatomyTargets.map((t) => {
     const sl = state.slots[t.slot];
     const snapped = snapInsideSlot(sl, t.rx, t.ry, useBold);
+    const key = orbKey(lvl.id, 'red', t.id);
     return {
       id: t.id,
+      key,
       slotIdx: t.slot,
       lx: snapped.lx,
       ly: snapped.ly,
       label: t.label,
-      taken: false,
+      taken: state.collectedKeys.has(key),
       revealTimer: 0
     };
   });
 
   const primarySlot = state.slots[0];
   const avoid0 = [sp, ...state.redOrbs.filter((r) => r.slotIdx === 0)];
-  state.ochreOrbs = findVariableBonusOrbs(primarySlot, avoid0);
+  state.ochreOrbs = findVariableBonusOrbs(primarySlot, avoid0).map((o) => {
+    const key = orbKey(lvl.id, 'och', o.id);
+    return { ...o, key, taken: state.collectedKeys.has(key) };
+  });
 
   state.hazards = [];
   if (lvl.hazardCount > 0) {
@@ -1500,7 +1548,18 @@ async function loadLevel(idx, resetScore = false) {
     });
   }
 
-  state.quizOrbs = findQuizOrbsInSlots(lvl, state.slots, sp, state.redOrbs, state.hazards);
+  state.quizOrbs = findQuizOrbsInSlots(lvl, state.slots, sp, state.redOrbs, state.hazards).map((q) => {
+    const key = orbKey(lvl.id, 'quiz', q.id);
+    const done = state.collectedKeys.has(key);
+    return { ...q, key, taken: done, answered: done };
+  });
+
+  // Ak už hráč tento level v rámci aktuálnej kampane vyriešil, nedovolíme duplicitné bodovanie
+  if (state.collectedKeys.has(orbKey(lvl.id, 'diag', 'solved'))) {
+    state.phase = state.levelIdx + 1 >= state.campaign.length ? 'all_won' : 'won';
+    state.zoomTarget = lvl.mode === 'single' ? 1.05 : 0.88;
+    state.zoomCur = state.zoomTarget;
+  }
 
   syncLevelUI();
   resizeCanvas();
@@ -1610,9 +1669,13 @@ function sampleWorldSDF(wx, wy, bAmt = state.boldAmount, eAmt = state.extAmount,
 }
 
 function toggleItalic() {
+  setItalic(!state.isItalic);
+}
+
+function setItalic(nextItal) {
   const lvl = getLevel();
   if (state.phase !== 'playing' || !lvl?.abilities.italic || state.activeQuiz) return;
-  const nextItal = !state.isItalic;
+  if (state.isItalic === nextItal) return;
   const b = state.ball;
   const physR = getCurrentPhysRadius();
 
@@ -1804,8 +1867,11 @@ function stepPhysics(dt) {
     if (Math.hypot(b.x - ox, b.y - oy) < visR + 7.5) {
       orb.taken = true;
       orb.revealTimer = 4.5;
-      state.score += 100;
-      showToast(`OBJAVENÉ: ${orb.label} (+100 b)`, 2.5);
+      if (!state.collectedKeys.has(orb.key)) {
+        state.collectedKeys.add(orb.key);
+        state.score += 100;
+        showToast(`OBJAVENÉ: ${orb.label} (+100 b)`, 2.5);
+      }
     }
   });
   const takenAfter = state.redOrbs.filter((o) => o.taken).length;
@@ -1831,12 +1897,15 @@ function stepPhysics(dt) {
     const oy = sl.curY + orb.ly;
     if (Math.hypot(b.x - ox, b.y - oy) < visR + 5.8) {
       orb.taken = true;
-      state.score += 200;
-      const modeName = orb.requires === 'extended'
-        ? 'VARIABLE EXTENDED'
-        : (orb.requires === 'italic' ? 'PRAVÁ KURZÍVA' : 'VARIABLE BOLD');
-      showToast(`BONUS ${modeName} ZACHYTENÝ! (+200 b)`, 2.4);
-      updateHudReadouts();
+      if (!state.collectedKeys.has(orb.key)) {
+        state.collectedKeys.add(orb.key);
+        state.score += 200;
+        const modeName = orb.requires === 'extended'
+          ? 'VARIABLE EXTENDED'
+          : (orb.requires === 'italic' ? 'PRAVÁ KURZÍVA' : 'VARIABLE BOLD');
+        showToast(`BONUS ${modeName} ZACHYTENÝ! (+200 b)`, 2.4);
+        updateHudReadouts();
+      }
     }
   });
 
@@ -1872,6 +1941,8 @@ function stepPhysics(dt) {
     const qy = sl.curY + qOrb.ly;
     if (Math.hypot(b.x - qx, b.y - qy) < visR + 7.5) {
       qOrb.taken = true;
+      if (state.collectedKeys.has(qOrb.key)) continue;
+      state.collectedKeys.add(qOrb.key);
       state.activeQuiz = qOrb;
       keys.left = false;
       keys.right = false;
@@ -2388,8 +2459,12 @@ function submitDiagnosis() {
 
   state.diagTries += 1;
   if (hits === 3) {
-    const bonus = Math.max(80, 250 - (state.diagTries - 1) * 50);
-    state.score += bonus;
+    const diagKey = orbKey(lvl.id, 'diag', 'solved');
+    if (!state.collectedKeys.has(diagKey)) {
+      state.collectedKeys.add(diagKey);
+      const bonus = Math.max(80, 250 - (state.diagTries - 1) * 50);
+      state.score += bonus;
+    }
     state.zoomTarget = lvl.mode === 'single' ? 1.05 : 0.88;
     if (state.levelIdx + 1 >= state.campaign.length) {
       state.phase = 'all_won';
@@ -2621,7 +2696,7 @@ function ensureShellMounted() {
   rootEl.innerHTML = `
     <div class="module-header">
       <div class="module-title-group">
-        <h2>05 / GLYPH // ROLL 3.4</h2>
+        <h2>05 / GLYPH // ROLL 3.5</h2>
         <p id="gr-header-sub">Načítavam kampaň…</p>
       </div>
       <div class="module-controls">
@@ -2646,7 +2721,7 @@ function ensureShellMounted() {
         <div class="gr-dock-left" id="gr-dock-left"></div>
         <div class="gr-dock-right">
           <button type="button" class="btn" id="btn-gr2-pal" title="Prepína jemný (proti kinetóze) a stredný kontrast">KONTRAST: JEMNÝ</button>
-          <button type="button" class="btn" id="btn-gr2-reset" title="Reštart kola [R]">R</button>
+          <button type="button" class="btn" id="btn-gr2-reset" title="Vrátiť koliesko na štart [Backspace] (pozbierané body zostávajú)">↺ ŠTART</button>
           <button type="button" class="btn" id="btn-gr2-fs-inner" title="Fullscreen [F]">⛶</button>
         </div>
       </div>
@@ -2661,7 +2736,7 @@ function ensureShellMounted() {
   rootEl.querySelector('#btn-gr2-shuffle')?.addEventListener('click', startNewCampaign);
   rootEl.querySelector('#btn-gr2-fs')?.addEventListener('click', toggleFullscreen);
   rootEl.querySelector('#btn-gr2-fs-inner')?.addEventListener('click', toggleFullscreen);
-  rootEl.querySelector('#btn-gr2-reset')?.addEventListener('click', () => loadLevel(state.levelIdx, false));
+  rootEl.querySelector('#btn-gr2-reset')?.addEventListener('click', resetBallToSpawn);
   rootEl.querySelector('#btn-gr2-pal')?.addEventListener('click', () => {
     state.paletteKey = state.paletteKey === 'calm' ? 'medium' : 'calm';
     syncLevelUI();
@@ -2738,7 +2813,7 @@ function syncLevelUI() {
       <button type="button" class="btn" id="btn-gr2-rot-l">← DOĽAVA</button>
       <button type="button" class="btn" id="btn-gr2-rot-r">DOPRAVA →</button>
       ${showExtendedBtn ? '<button type="button" class="btn" id="btn-gr2-ext">EXTENDED WDTH [E]</button>' : ''}
-      ${lvl.abilities.italic ? `<button type="button" class="btn ${state.isItalic ? 'btn-primary' : ''}" id="btn-gr2-ital">${state.isItalic ? 'KURZÍVA [I]' : 'REGULAR [I]'}</button>` : ''}
+      ${lvl.abilities.italic ? `<button type="button" class="btn ${state.isItalic ? 'btn-primary' : ''}" id="btn-gr2-ital">${state.isItalic ? 'KURZÍVA [I / R]' : 'REGULAR [I]'}</button>` : ''}
       ${lvl.abilities.bold ? '<button type="button" class="btn" id="btn-gr2-bold">BOLD + PRIECHOD [SPACE]</button>' : ''}
       ${kernControls}
       ${leadControls}
@@ -2844,7 +2919,20 @@ export function mount(container, ctx) {
       }
     }
     else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFullscreen(); }
-    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); loadLevel(state.levelIdx, false); }
+    else if (e.key === 'Backspace' || (e.shiftKey && (e.key === 'r' || e.key === 'R'))) {
+      e.preventDefault();
+      resetBallToSpawn();
+    }
+    else if (e.key === 'r' || e.key === 'R') {
+      e.preventDefault();
+      if (lvl.abilities.italic && state.isItalic) {
+        setItalic(false);
+      } else if (lvl.abilities.italic) {
+        showToast('UŽ SI V REGULAR · KURZÍVU ZAPNEŠ CEZ [I] · ŠTART = [BACKSPACE]', 2.2);
+      } else {
+        resetBallToSpawn();
+      }
+    }
   };
 
   ku = (e) => {

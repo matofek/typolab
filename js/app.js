@@ -44,7 +44,7 @@ const MODULES = [
   {
     id: 'glyphRoll',
     index: '05',
-    title: 'GLYPH // ROLL 3.4',
+    title: 'GLYPH // ROLL 3.5',
     hint: 'OVLÁDANIE: ← → OTÁČANIE · SPACE = BOLD · E = EXTENDED · I = KURZÍVA / REGULAR · ALT+ŠÍPKY = KERNING & PREKLAD · F = FULLSCREEN',
     enabled: true,
     module: glyphRollModule
